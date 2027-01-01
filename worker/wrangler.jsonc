@@ -1,0 +1,12 @@
+{
+  "name": "nzgeo-align",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "vars": {
+    "REPO": "achubu/nzgeo",
+    "SITE_ORIGIN": "https://achubu.github.io",
+    "DAILY_LIMIT": "20",
+    "QUEUE_LIMIT": "4"
+  }
+}

@@ -389,16 +389,21 @@ def sheet(done, refs, site, lat):
     for i in range(0, len(b), 30000): print('SHEET', b[i:i + 30000])
 
 
+def index():
+    """List every photo with its true ground corners, and those that could not be matched."""
+    ok, bad = {}, []
+    for q in sorted(DB.glob('*.json')):
+        if q.name == 'index.json': continue
+        d = json.loads(q.read_text())
+        if d.get('failed'): bad.append(q.stem)
+        else: ok[q.stem] = [round(v * 1e8) for v in corners(d).ravel()]
+    (DB / 'index.json').write_text(json.dumps(dict(photos=ok, failed=bad), separators=(',', ':')))
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--index']: sys.exit(index())
     if not KEY: sys.exit('No LINZ Basemaps key')
     a = sys.argv[1:]; shard, shards = (int(v) for v in a.pop(0)[8:].split('/')) if a and a[0].startswith('--shard=') else (0, 0)
     m = Matchers()
     for p in a: run(p, m, shard, shards)
-    if not shards:
-        ok, bad = {}, []
-        for q in sorted(DB.glob('*.json')):
-            if q.name == 'index.json': continue
-            d = json.loads(q.read_text())
-            if d.get('failed'): bad.append(q.stem)
-            else: ok[q.stem] = [round(v * 1e8) for v in corners(d).ravel()]
-        (DB / 'index.json').write_text(json.dumps(dict(photos=ok, failed=bad), separators=(',', ':')))
+    if not shards: index()

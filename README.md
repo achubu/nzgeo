@@ -29,6 +29,14 @@ Retrolens placements stay in the browser they were made in. Nothing is uploaded.
 
 To add an address: search for it on the site, press **Retrolens**, then **Line these up automatically**, and submit the GitHub issue that opens. Only the repository owner can start it. You can also add a line to `data/sites.txt`, or run **Actions > Align photos**.
 
+To make this start by itself for every search, deploy the small service in `worker/`:
+
+1. Make a fine-grained GitHub token at https://github.com/settings/personal-access-tokens/new, limited to this repository, with **Actions: Read and write** and nothing else.
+2. [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/achubu/nzgeo/tree/main/worker) and paste the token when asked for `GITHUB_TOKEN`.
+3. Put the service's address in `data/service.txt`.
+
+It starts at most 20 addresses a day and four at once (`DAILY_LIMIT`, `QUEUE_LIMIT`). Searched places are rounded to about 100 m, because run names on a public repository can be seen by anyone.
+
 Photos that cannot be matched confidently are left for aligning by hand.
 
 ## Build

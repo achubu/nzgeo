@@ -12,6 +12,7 @@ for mark, text in {
     '/*LEAFLET_JS*/': read('vendor/leaflet.js').replace('//# sourceMappingURL=leaflet.js.map', ''),
     '/*DATA*/': read('data/surveys.json'),
     '/*FOOT*/': read('data/film-surveys.b64').strip(),
+    "const ALIGN_SERVICE=''": 'const ALIGN_SERVICE=' + json.dumps(read('data/service.txt').strip().rstrip('/')),
     "const BUILT_IN_KEY=''": 'const BUILT_IN_KEY=' + json.dumps(key),
 }.items():
     if html.count(mark) != 1:

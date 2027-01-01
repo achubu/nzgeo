@@ -45,6 +45,7 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
   check:
+    if: github.event_name != 'workflow_run'
     needs: deploy
     runs-on: ubuntu-latest
     steps:

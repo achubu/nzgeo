@@ -1,4 +1,5 @@
 name: Align photos
+run-name: Align ${{ inputs.place || github.event.issue.title || 'listed sites' }}
 # Lines up Retrolens photos around an address. Start it by adding a line to data/sites.txt, from the
 # Actions tab, or with an issue titled "Align: lat,lng" opened by the repository owner.
 on:
@@ -16,7 +17,7 @@ permissions:
   contents: write
   issues: write
 concurrency:
-  group: align-v2
+  group: align-${{ inputs.place || github.event.issue.number || 'sites' }}
 env:
   PLACE: ${{ inputs.place }}
   TITLE: ${{ github.event.issue.title }}
@@ -97,8 +98,20 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/aligned
-          git diff --cached --quiet || { git commit -qm 'Add aligned photos'; git pull -q --rebase origin main; git push -q; }
+          mkdir /tmp/new && cp data/aligned/*.json /tmp/new/ && rm -f /tmp/new/index.json
+          for try in 1 2 3 4 5 6; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            for f in /tmp/new/*.json; do
+              t="data/aligned/${f##*/}"
+              if [ ! -e "$t" ] || grep -q '"failed"' "$t"; then cp "$f" "$t"; fi
+            done
+            python3 tools/align.py --index
+            git add data/aligned
+            git diff --cached --quiet && exit 0
+            git commit -qm 'Add aligned photos' && git push -q origin HEAD:main && exit 0
+            sleep $((RANDOM % 15 + 5))
+          done
+          exit 1
       - name: Reply
         if: github.event_name == 'issues'
         env:

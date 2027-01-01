@@ -45,7 +45,7 @@ dialog{border:0;border-radius:10px;max-width:560px;width:calc(100% - 24px);paddi
 dialog h2{margin:0 0 8px;font-size:24px}dialog label{display:block;font-weight:600;margin:14px 0 4px}dialog input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:16px;background:#fff}
 dialog textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:inherit}dialog .check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:4px 0}.check input{width:22px;height:22px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
-#ask{position:absolute;z-index:938;left:10px;right:64px;bottom:34px;max-width:560px;background:#fff;border-left:5px solid var(--red);border-radius:4px;box-shadow:0 2px 10px #0005;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}#ask span{flex:1 1 200px}#ask a{font-weight:600;padding:10px 0}.aligning #ask{display:none}
+#ask{position:absolute;z-index:938;left:10px;right:64px;bottom:34px;max-width:560px;background:#fff;border-left:5px solid var(--red);border-radius:4px;box-shadow:0 2px 10px #0005;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}#ask span{flex:1 1 200px}#askBar{flex:1 1 100%;height:8px;border-radius:4px;background:var(--line);overflow:hidden}#askBar i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .6s}#askGo{min-height:44px}#ask a{font-weight:600;padding:10px 0}.aligning #ask{display:none}
 #load{position:absolute;z-index:1005;left:0;right:0;bottom:0;background:var(--paper);padding:7px 12px 9px;font-size:15px;pointer-events:none}#load div{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}#load i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .3s}
 #load.any i{width:35%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{from{margin-left:0}to{margin-left:65%}}@media(prefers-reduced-motion:reduce){#load i{transition:none}#load.any i{animation:none;width:100%;opacity:.6}}
 #film{position:absolute;inset:0;background:#111;z-index:880}#filmBar{position:absolute;z-index:900;bottom:14px;left:12px}#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
@@ -67,7 +67,7 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 <div id="divider" role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
 <div id="film" hidden></div><div id="filmBar" hidden><button id="filmAl" class="go">Align to map</button></div><div id="photo" hidden></div><div id="align" hidden><span id="aMsg" role="status"></span><span class="ab"><button id="aUndo">Undo</button><button id="aX">Cancel</button><button id="aOk" class="go" disabled>Place photo</button></span></div>
 <div id="load" role="progressbar" aria-label="Finding images" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><i></i></div></div>
-<div id="ask" hidden><span></span><a target="_blank" rel="noopener">Line them up</a><button id="askX" aria-label="Dismiss">Not now</button></div>
+<div id="ask" hidden><span role="status"></span><div id="askBar" hidden><i></i></div><a target="_blank" rel="noopener">Line them up</a><button id="askGo" class="go" hidden>Show them</button><button id="askX">Not now</button></div>
 <div id="msg" role="status" hidden></div>
 <div id="welcome"><div><h2>See a place change over the decades</h2><p>Enter a New Zealand address to line up every survey photo and satellite image that covers it, oldest to newest.</p><button id="eg">Try 20 Broken Hill Road, Porirua</button><button id="wkey">Add LINZ key</button></div></div>
 </main>
@@ -90,6 +90,8 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 const SURVEYS=/*DATA*/;
 /* If you host this for other people, ask LINZ for a free Developer key and put it here. */
 const BUILT_IN_KEY='';
+/* The small service in worker/ that starts photo matching. Its address goes in data/service.txt. */
+const ALIGN_SERVICE='';
 /* Council ArcGIS layers: [title, first day, last day, service address, licence] */
 const EC='https://gisbasemap.ecan.govt.nz/arcgis/rest/services/Imagery/',COUNCIL=[
 ...[1925,1935,1940,1945,1950,1955,1960,1965,1970,1975,1980,1985,1990,1995,2000,2010,2015].map(y=>[`Canterbury Maps imagery ${y}-${y+4}`,y+'-01-01',(y+4)+'-12-31',EC+`Canterbury_Imagery_${y}_${y+4}/MapServer`]),
@@ -211,7 +213,7 @@ async function open(p){
   $('status').textContent=`${frames.length} image${frames.length===1?'':'s'}`;
   if(!key)problems.unshift('Add a free LINZ key in Settings to see the aerial surveys');
   if(!frames.length){strip('No images found at this point.')}
-  const go=matchLink(),n=frames.filter(f=>f.src==='u'&&!triedFilm.has(f.stem)).length;if(go){$('ask').hidden=false;$('ask').querySelector('span').textContent=`${n} old photo${n>1?'s':''} here ${n>1?'are':'is'} not lined up yet.`;$('ask').querySelector('a').href=go}
+  autoAlign(id);
   if(problems.length)say(problems.join('. ')+'.');
 }
 function add(f){frames.push(f);frames.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);if(!add.touched||!cur)cur=frames[frames.length-1];
@@ -406,6 +408,36 @@ function matchLink(){
   const gh=location.hostname.match(/^([\w-]+)\.github\.io$/);if(!gh||!frames.some(f=>f.src==='u'&&!triedFilm.has(f.stem)))return'';
   return`https://github.com/${gh[1]}/${location.pathname.split('/')[1]}/issues/new?title=${encodeURIComponent(`Align: ${place.lat.toFixed(5)},${place.lng.toFixed(5)}`)}&body=${encodeURIComponent('Press the green button to line up the old photos around this address. Only the site owner can start this. It usually takes 10 to 20 minutes, and this page will say when it is done.')}`}
 $('askX').onclick=()=>$('ask').hidden=true;
+const untried=()=>frames.filter(f=>f.src==='u'&&!triedFilm.has(f.stem));
+function askSay(t,{link='',bar=null,go=null}={}){const a=$('ask');a.hidden=false;a.querySelector('span').textContent=t;const l=a.querySelector('a');l.hidden=!link;if(link)l.href=link;
+  $('askBar').hidden=bar===null;if(bar!==null)$('askBar').firstElementChild.style.width=Math.max(4,bar)+'%';$('askGo').hidden=!go;$('askGo').onclick=go;$('askX').textContent=bar!==null||go?'Hide':'Not now'}
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+// Ask for the photos here to be matched, then follow it until the site has the new positions
+async function autoAlign(id){
+  const list=untried();if(!list.length)return;const n=list.length,old=`${n} old photo${n>1?'s':''}`,by=()=>askSay(`${old} here ${n>1?'are':'is'} not lined up yet.`,{link:matchLink()});
+  if(!ALIGN_SERVICE||location.protocol==='file:'){if(matchLink())by();return}
+  const since=Date.now(),u=`${ALIGN_SERVICE}/align?lat=${place.lat.toFixed(5)}&lng=${place.lng.toFixed(5)}`;let hidden=false,miss=0,wait=0,r;
+  const ask=async o=>{const a=await fetch(u+(o?'':'&since='+since),{method:o||'GET',signal:AbortSignal.timeout(20000)});return a.json()};
+  try{r=await ask('POST')}catch{r={state:'error'}}
+  const before=r.state==='done'; // matched on an earlier visit
+  const told=(t,o)=>{if(!hidden)askSay(t,o)};$('askX').onclick=()=>{$('ask').hidden=true;hidden=true};
+  while(id===run&&Date.now()-since<75*60000){
+    if(r.state==='full')return askSay('Old photos here will be lined up another day. Today\u2019s limit has been reached.');
+    if(r.state==='busy')told(`Waiting to line up ${old}. Other addresses are being done first.`,{bar:2});
+    else if(r.state==='waiting'||r.state==='running')told(`Lining up ${old} with the map. This takes 10 to 20 minutes, and you can keep looking around.`,{bar:r.percent||2});
+    else if(r.state==='done'){
+      if(!before)told('Finishing up. The new positions are being published.',{bar:97});
+      tied=null;await alignedList();if(id!==run)return;
+      const left=untried().length;
+      if(left<n){const k=list.filter(f=>tied&&tied.has(f.stem)).length;$('ask').hidden=false;const here=place;
+        return k?askSay(`${k} more old photo${k>1?'s are':' is'} lined up.`,{go:()=>{$('ask').hidden=true;open(here)}}):askSay('The old photos here could not be lined up automatically. You can still align them by hand.')}
+      if(before)return;if(++wait>20)return by();
+    }
+    else{if(++miss>4||r.state==='failed'||r.state==='none')return by()}
+    await nap(r.state==='error'?15000:40000);if(id!==run)return;
+    try{r=await ask(r.state==='busy'?'POST':'')}catch{r={state:'error'}}
+  }
+}
 let fm=null,filmOf=null;
 async function film(f){ // an unaligned scan, shown on its own over the map
   const on=!!f&&!pm;$('film').hidden=$('filmBar').hidden=!on;if(!on){filmOf=null;return}
