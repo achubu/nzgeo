@@ -9,7 +9,7 @@ import collections, json, os, pathlib, shutil, sys, time, urllib.error, urllib.r
 from concurrent.futures import ThreadPoolExecutor
 KEY = os.environ.get('LINZ_DATA_KEY', '').strip()
 OUT = pathlib.Path(sys.argv[1]); TMP = OUT.with_name(OUT.name + '.part')
-PAGE, E0, N1, B = 20000, 1_000_000, 6_250_000, 16000
+PAGE, E0, N1, B, PAD = 20000, 1_000_000, 6_250_000, 16000, 1000
 if not KEY:
     sys.exit('No key: the LINZ_DATA_API secret is missing or empty')
 
@@ -31,23 +31,31 @@ def page(start):
     raise SystemExit(f'LINZ refused or failed at photo {start}: {why}')
 
 
+stats, samples = collections.Counter(), {}
+
+
 def add(features, blocks):
     n = 0
     for f in features:
         p = {k.lower(): v for k, v in f['properties'].items()}; g = (f.get('geometry') or {}).get('coordinates')
         sn, run, no = (str(p.get(k) if p.get(k) is not None else '').strip() for k in ('survey', 'run', 'photo_no'))
-        if not (g and sn and run and no): continue
+        # released_filename is set once a scan is public, and names its folder on Retrolens
+        name = str(p.get('released_filename') or '').strip().replace('\\', '/').split('/')[-1].rsplit('.', 1)[0]
+        stats['received'] += 1; stats['released name'] += bool(name); stats['run and number'] += bool(run and no)
+        stats[f"scanned={p.get('scanned')}"] += 1; samples.setdefault((bool(name), bool(run and no), p.get('scanned')), {k: p.get(k) for k in ('survey', 'run', 'photo_no', 'released_filename', 'raw_filename', 'source', 'date')})
+        if not (g and sn and (name or (run and no))): continue
         while isinstance(g[0][0], list): g = g[0]
         pts = [(round(x), round(y)) for x, y, *_ in g]
         if pts[0] == pts[-1]: pts.pop()
         xs, ys = [x for x, _ in pts], [y for _, y in pts]
         if len(pts) < 3 or max(xs) - min(xs) > 60000 or max(ys) - min(ys) > 60000: continue
         sn = sn.upper() if sn.upper().startswith('SN') else 'SN' + sn
+        num = sn[2:]; link = 1 if name == f'Crown_{num}_{run}_{no}' else name or 0
         flat = [pts[0][0], pts[0][1]] + [v for x, y in pts[1:] for v in (x - pts[0][0], y - pts[0][1])]
         head = (sn, int(p['scale']) if p.get('scale') else None, str(p['date'])[:10] if p.get('date') else None)
-        for bx in range((min(xs) - E0) // B, (max(xs) - E0) // B + 1):
-            for by in range((N1 - max(ys)) // B, (N1 - min(ys)) // B + 1):
-                blocks[bx, by][head].append([run, no, *flat])
+        for bx in range((min(xs) - PAD - E0) // B, (max(xs) + PAD - E0) // B + 1):
+            for by in range((N1 - max(ys) - PAD) // B, (N1 - min(ys) + PAD) // B + 1):
+                blocks[bx, by][head].append([run, no, link, *flat])
         n += 1
     return n
 
@@ -61,8 +69,10 @@ def main():
             got = list(ex.map(page, range(start, start + 3 * PAGE, PAGE))); start += 3 * PAGE
             for g in got: total += add(g, blocks)
             first = got[-1]; print(f'{total:,} photos', flush=True)
-    if total < 500_000:
-        sys.exit(f'Only {total:,} photos arrived, expected about 700,000')
+    print(dict(stats.most_common(12)))
+    for k, v in samples.items(): print('sample', k, v)
+    if stats['received'] < 650_000:
+        sys.exit(f"Only {stats['received']:,} photos arrived, expected about 700,000")
     write(blocks, total)
 
 

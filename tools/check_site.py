@@ -30,6 +30,13 @@ with sync_playwright() as p:
         for k, v in sorted(seen.items(), key=str): print('  ', *k, 'x', v)
         for n in notes[:12]: print('   -', n)
         print('SHOT', name, base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
+        film = pg.locator('#strip button', has_text='Film')
+        print('film photos:', film.count())
+        if film.count():
+            film.first.click(); pg.wait_for_timeout(25000); print('film view:', pg.inner_text('#tagA').replace('\n', ' '), '| scan', pg.evaluate("(e=>e?e.src.split('/').slice(-3).join('/')+' '+e.naturalWidth+'x'+e.naturalHeight:'none')(document.querySelector('#film img.leaflet-image-layer'))"), '|', pg.inner_text('#msg') if pg.is_visible('#msg') else '')
+            print('SHOT film' + name, base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
+            for k, v in sorted(seen.items(), key=str):
+                if 'interpret' in str(k): print('  ', *k, 'x', v)
         pg.click('#retro'); pg.wait_for_timeout(6000); print('retrolens:', pg.inner_text('#rMsg')); print('   ', ' | '.join(pg.locator('#rList > div').evaluate_all("b=>b.map(x=>x.innerText.replace(/\\n+/g,' '))")))
         pg.close()
     b.close()
