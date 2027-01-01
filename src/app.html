@@ -205,7 +205,7 @@ function put(k,f){
   const old=layers[k];if(old&&old.f===f)return;
   if(!f){if(old)map.removeLayer(old);layers[k]=null;return}
   const T=L.GridLayer.extend?L.TileLayer.extend({getTileUrl(c){return url(f,c.z,c.x,c.y)}}):0;
-  const t=f.src==='p'?new PhotoLayer({f,pane:k.toLowerCase(),maxZoom:22,attribution:'Sourced from <a href="https://retrolens.co.nz/">retrolens.nz</a> and licensed by LINZ CC BY 4.0'}):new T('',{pane:k.toLowerCase(),maxZoom:22,maxNativeZoom:native(f),attribution:f.src==='l'?'<a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">LINZ CC BY 4.0 \u00a9 Imagery Basemap contributors</a>':f.src==='g'?(f.svc.startsWith(EC)?'Environment Canterbury, Royal New Zealand Air Force and others, CC BY':f.svc.startsWith(AC)?'Auckland Council GeoMaps':'Imagery: '+new URL(f.svc).hostname):'Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
+  const t=f.src==='p'?new PhotoLayer({f,pane:k.toLowerCase(),maxZoom:22,attribution:'Sourced from <a href="https://retrolens.co.nz/">retrolens.nz</a> and licensed by LINZ CC BY 3.0'}):new T('',{pane:k.toLowerCase(),maxZoom:22,maxNativeZoom:native(f),attribution:f.src==='l'?'<a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">LINZ CC BY 4.0 \u00a9 Imagery Basemap contributors</a>':f.src==='g'?(f.svc.startsWith(EC)?'Environment Canterbury, Royal New Zealand Air Force and others, CC BY':f.svc.startsWith(AC)?'Auckland Council GeoMaps':'Imagery: '+new URL(f.svc).hostname):'Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
   t.f=f;layers[k]=t;t.addTo(map);
   // leave the old image up until the new one has drawn, so changes are easy to see
   if(old){let gone=0;const kill=()=>{if(!gone++)map.removeLayer(old)};t.once('load',()=>setTimeout(kill,60));setTimeout(kill,4000);t.on('remove',kill)}
@@ -243,7 +243,7 @@ function strip(text){
   for(const f of frames){const e=el('i',null,f.src==='e'?'e':f.src==='u'?'u':'');e.f=f;e.style.left=pc(mid(f));a.append(e)}
 }
 async function thumb(f,c){
-  if(f.src==='u'){c.stem=f.stem;if(lazy)lazy.observe(c);return} // four tiles around the site, cropped with it in the centre
+  if(f.src==='u')return filmThumb(f,c); // four tiles around the site, cropped with it in the centre
   if(f.src==='p'){const g=c.getContext('2d'),p=frac(place.lat,place.lng,17);paint(g,f,17,p.x,p.y,150,c.width/2,c.height/2);ring(g,c);return}
   const z=Math.min(17,native(f)),p=frac(place.lat,place.lng,z),x0=Math.round(p.x)-1,y0=Math.round(p.y)-1,g=c.getContext('2d'),S=150;
   for(const[i,j]of[[0,0],[1,0],[0,1],[1,1]])try{const r=await grab(url(f,z,x0+i,y0+j));if(!r.ok)continue;const b=await r.blob();if(b.size)g.drawImage(await createImageBitmap(b),c.width/2+(x0+i-p.x)*S,c.height/2+(y0+j-p.y)*S,S+.5,S+.5)}catch{}
@@ -357,8 +357,11 @@ async function findFilm(id){
   let by;try{by=await indexedHere()}catch{problems.push('The Retrolens photo list could not be loaded');return}
   if(!by||id!==run)return;
   const have=new Set(frames.filter(f=>f.src==='l'||f.src==='p').map(f=>num(f.title)));
-  for(const s of by.values())if(s.stem&&s.date&&!have.has(num(s.sn)))add({src:'u',id:'u'+s.stem,sn:s.sn,stem:s.stem,title:'Retrolens '+refText(s),from:s.date,to:s.date,scale:s.scale,near:s.near,off:s.d,kind:'u',by:'Crown Aerial Film Library'});
+  const list=[...by.values()].filter(s=>s.stem&&s.date&&!have.has(num(s.sn)));let n=0;
+  await pool(list,4,async s=>{if(id!==run)return;const t=await small(s.stem);if(id!==run)return;$('status').textContent=`Checking Retrolens ${++n}/${list.length}`;if(t)add({src:'u',id:'u'+s.stem,sn:s.sn,title:'Retrolens '+refText(s),from:s.date,to:s.date,scale:s.scale,near:s.near,off:s.d,kind:'u',stem:t.stem,im:t.im,by:'Crown Aerial Film Library'})});
 }
+// LINZ writes CROWN_, Retrolens mostly Crown_; remember which one answers
+const small=async stem=>{for(const v of new Set([stem.replace(/^CROWN_/,'Crown_'),stem]))for(const size of['Low','Med'])try{return{stem:v,im:await picture(scan(v,size))}}catch{}return null};
 let fm=null,filmOf=null;
 async function film(f){ // an unaligned scan, shown on its own over the map
   const on=!!f&&!pm;$('film').hidden=$('filmBar').hidden=!on;if(!on){filmOf=null;return}
@@ -370,8 +373,7 @@ async function film(f){ // an unaligned scan, shown on its own over the map
   say('');const B=[[-im.naturalHeight,0],[0,im.naturalWidth]];fm=L.map('film',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false,zoomControl:false});
   L.control.zoom({position:'bottomright'}).addTo(fm);L.imageOverlay(u,B).addTo(fm);fm.fitBounds(B);
 }
-const lazy='IntersectionObserver'in window?new IntersectionObserver(l=>{for(const e of l)if(e.isIntersecting){lazy.unobserve(e.target);filmThumb(e.target)}},{rootMargin:'0px 200px'}):null;
-async function filmThumb(c){for(const size of['Low','Med'])try{const i=await picture(scan(c.stem,size)),k=Math.max(c.width/i.naturalWidth,c.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;c.getContext('2d').drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h);return}catch{}}
+function filmThumb(f,c){const i=f.im,k=Math.max(c.width/i.naturalWidth,c.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;c.getContext('2d').drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h)}
 $('filmAl').onclick=()=>{const f=cur;stop();load({title:f.title.replace('Retrolens ',''),date:f.from,stem:f.stem})};
 let want=null,job=null;
 async function openRetro(){
@@ -387,7 +389,7 @@ async function openRetro(){
   $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>f.src==='u'&&f.sn===s.sn)||frames.find(f=>f.src!=='e'&&f.src!=='u'&&num(f.title)===num(s.sn));
     const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
     d.append(el('b',(s.date?s.date.slice(0,4):s.year)||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.near?', just misses the site':s.n>1?` (best of ${s.n})`:''}`));
-    if(have&&have.src==='u'){const b=el('button','View');b.onclick=()=>{$('retroD').close();stop();pick(have)};d.append(b)}else if(have)d.append(el('em','On timeline'));else if(exact&&!s.stem)d.append(el('em','Not online'));else{const ready=s.run!=null&&s.photo!=null,b=el('button',ready?'Load':'Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>{const w={title:ready?ref:s.sn+', run , photo ',date:s.date||(s.year?''+s.year:''),stem:s.stem};ready&&s.date?load(w):ask(w)};d.append(b)}return d}));
+    if(have&&have.src==='u'){const b=el('button','View');b.onclick=()=>{$('retroD').close();stop();pick(have)};d.append(b)}else if(have)d.append(el('em','On timeline'));else if(exact)d.append(el('em','Not online'));else{const ready=s.run!=null&&s.photo!=null,b=el('button',ready?'Load':'Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>{const w={title:ready?ref:s.sn+', run , photo ',date:s.date||(s.year?''+s.year:''),stem:s.stem};ready&&s.date?load(w):ask(w)};d.append(b)}return d}));
 }
 function choose(w){want=w;$('file').value='';$('file').click()}
 $('retro').onclick=()=>{stop();openRetro()};$('rX').onclick=()=>$('retroD').close();$('rAny').onclick=()=>ask({title:'',date:''});
@@ -455,7 +457,7 @@ $('delP').onclick=async()=>{const id=cur.id;$('detail').close();mem=mem.filter(x
 const settings=()=>{$('key').value=key;$('useEsri').checked=useEsri;$('useSat').checked=useSat;$('extra').value=extra;$('lds').value=lds;$('settings').showModal()};
 $('setBtn').onclick=$('wkey').onclick=settings;$('setX').onclick=()=>$('settings').close();
 $('setOk').onclick=()=>{const v=$('key').value.trim(),m=v.match(/[?&]api=([^&\s]+)/);key=(m?decodeURIComponent(m[1]):v).toLowerCase();useEsri=$('useEsri').checked;useSat=$('useSat').checked;lds=$('lds').value.trim();store.set('lds',lds);extra=$('extra').value.trim();store.set('extra',extra);if(!key)key=BUILT_IN_KEY.toLowerCase();store.set('key',key===BUILT_IN_KEY.toLowerCase()?'':key);store.set('esri',useEsri);store.set('sat',useSat);$('settings').close();if(place)open(place)};
-$('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':f.scale?`Film at 1:${(+f.scale).toLocaleString('en-NZ')}`:'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'||f.src==='u'?'Retrolens, licensed by LINZ CC BY 4.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
+$('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':f.scale?`Film at 1:${(+f.scale).toLocaleString('en-NZ')}`:'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'||f.src==='u'?'Retrolens, licensed by LINZ CC BY 3.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
   $('dL').replaceChildren(...rows.flatMap(([a,b])=>[el('dt',a),el('dd',b)]));$('fixP').hidden=$('delP').hidden=f.src!=='p';$('detail').showModal()};$('dX').onclick=()=>$('detail').close();
 document.addEventListener('keydown',e=>{if(e.target.closest('input,dialog')||!frames.length)return;if(e.key==='ArrowLeft'){e.preventDefault();stop();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();stop();step(1)}},true);
 const h=location.hash.match(/^#(-?[\d.]+),(-?[\d.]+)$/);if(h)open({lat:+h[1],lng:+h[2],name:h[1]+', '+h[2]});else if(key)$('eg').click();

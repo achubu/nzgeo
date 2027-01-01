@@ -27,7 +27,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: photos
-          key: photos-v2-${{ steps.month.outputs.month }}
+          key: photos-v3-${{ steps.month.outputs.month }}
       - name: Index historical photos
         if: steps.photos.outputs.cache-hit != 'true'
         continue-on-error: true
