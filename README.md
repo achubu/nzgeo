@@ -21,7 +21,9 @@ The published page contains the key, so anyone using the site can read it. Use L
 | Esri World Imagery Wayback | 2014 on | Automatic |
 | Retrolens | 1936 to 2005 | Available photos around the site appear by year; match points to align one |
 
-Retrolens placements stay in the browser they were made in. Nothing is uploaded.
+Placements made by hand stay in the browser they were made in. Nothing is uploaded.
+
+When the service has a storage bucket (`PHOTOS`), it keeps its own copy of each automatically lined-up photo, with its source and licence. The app uses that copy first and Retrolens second. `MAX_PHOTOS` and `MAX_BYTES` hold the total under 9 GB, inside R2's free 10 GB.
 
 ## Lining up the old photos
 

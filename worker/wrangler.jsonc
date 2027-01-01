@@ -9,6 +9,9 @@
   "vars": {
     "REPO": "achubu/nzgeo",
     "SITE_ORIGIN": "https://achubu.github.io",
+    "SITE_URL": "https://achubu.github.io/nzgeo/",
+    "MAX_PHOTOS": "4000",
+    "MAX_BYTES": "2250000",
     "DAILY_LIMIT": "20",
     "QUEUE_LIMIT": "4"
   }

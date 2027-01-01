@@ -274,8 +274,9 @@ def holds(d, site):
     return cv2.pointPolygonTest(((corners(d) - site) * 1e6).astype(np.float32).reshape(-1, 1, 2), (0., 0.), False) >= 0
 
 
-def scan(stem):
-    b = get(f"https://files.interpret.co.nz/Retrolens/Imagery/SN{stem.split('_')[1]}/{stem}/Med.jpg")
+def scan(stem, own=False):
+    service = (ROOT / 'data/service.txt').read_text().strip()
+    b = (own and service and get(f'{service}/photo/{stem}', tries=1)) or get(f"https://files.interpret.co.nz/Retrolens/Imagery/SN{stem.split('_')[1]}/{stem}/Med.jpg")
     return cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_GRAYSCALE) if b and b[:2] == b'\xff\xd8' else None
 
 
@@ -335,7 +336,7 @@ def run(place, mt, shard, shards):
     todo, done = [], []; mine = sorted((l for l in photos_near(lat, lng) if num(l[0]['sn']) not in skip), key=lambda l: l[0]['date'])
 
     def film(v, old=None):
-        im = scan(v['stem'])
+        im = scan(v['stem'], bool(old))
         if im is None: return None
         f = Film(v, im)
         if old: f.tie = np.array([[a, b, X / 1e9, Y / 1e9] for a, b, X, Y in old['tie']])

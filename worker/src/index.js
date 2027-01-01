@@ -38,11 +38,45 @@ async function progress(env, run) {
   return { state: run.conclusion === 'success' ? 'done' : 'failed', run: run.id };
 }
 
+// ---------- our own copies of the lined-up Retrolens photos ----------
+// Limits that keep storage inside R2's free 10 GB: at most MAX_PHOTOS files of at most MAX_BYTES each (4000 x 2.25 MB = 9 GB).
+// Only photos in the site's own list can be stored, so this cannot be used to copy anything else.
+let list = { at: 0, names: new Set() };
+async function listed(env, stem) {
+  if (!list.names.has(stem) && Date.now() - list.at > 30000) {
+    const r = await fetch(`${env.SITE_URL}aligned/index.json`, { headers: { 'user-agent': 'nzgeo-align' } });
+    if (r.ok) list = { at: Date.now(), names: new Set(Object.keys((await r.json()).photos || {})) };
+  }
+  return list.names.has(stem);
+}
+
+async function photo(req, env, ctx, stem) {
+  const parts = stem.match(/^[A-Za-z]{2,8}_([0-9A-Za-z]{1,10})_[0-9A-Za-z-]{1,12}_[0-9A-Za-z-]{1,12}$/);
+  if (!parts) return new Response('Not found', { status: 404 });
+  const source = `https://files.interpret.co.nz/Retrolens/Imagery/SN${parts[1]}/${stem}/Med.jpg`, key = `${stem}.jpg`;
+  const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*',
+    'x-credit': 'Sourced from retrolens.nz and licensed by LINZ CC BY 3.0' };
+  const head = req.method === 'HEAD';
+  if (env.PHOTOS) {
+    const o = head ? await env.PHOTOS.head(key) : await env.PHOTOS.get(key);
+    if (o) return new Response(head ? null : o.body, { headers: { ...headers, 'content-length': String(o.size), 'x-copy': 'stored' } });
+  }
+  if (!env.PHOTOS || !await listed(env, stem)) return Response.redirect(source, 302);
+  const r = await fetch(source, { headers: { 'user-agent': 'nzgeo photo copy (github.com/achubu/nzgeo)' } });
+  if (!r.ok || !/^image\/jpe?g/.test(r.headers.get('content-type') || '')) return new Response('Not found', { status: 404 });
+  const data = await r.arrayBuffer(), keep = data.byteLength <= Number(env.MAX_BYTES) && list.names.size <= Number(env.MAX_PHOTOS);
+  if (keep) ctx.waitUntil(env.PHOTOS.put(key, data, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { source, licence: 'CC BY 3.0, LINZ, via retrolens.nz' } }));
+  return new Response(head ? null : data, { headers: { ...headers, 'x-copy': keep ? 'new' : 'not kept' } });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return json(env, {});
-    if (url.pathname === '/') return json(env, { ok: true, token: !!env.GITHUB_TOKEN });
+    if (url.pathname === '/') return json(env, { ok: true, token: !!env.GITHUB_TOKEN, storage: !!env.PHOTOS });
+    if (url.pathname.startsWith('/photo/') && ['GET', 'HEAD'].includes(req.method)) {
+      try { return await photo(req, env, ctx, url.pathname.slice(7)); } catch (e) { console.log(String(e)); return new Response('Unavailable', { status: 502 }); }
+    }
     if (url.pathname !== '/align' || !['GET', 'POST'].includes(req.method)) return json(env, { error: 'not found' }, 404);
     if (req.headers.get('origin') !== env.SITE_ORIGIN) return json(env, { error: 'not allowed' }, 403);
     const place = spot(url.searchParams.get('lat'), url.searchParams.get('lng'));
