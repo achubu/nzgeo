@@ -127,10 +127,10 @@ const arc=(f,z,x,y)=>{const H=20037508.342789244,t=2*H/2**z,i=/ImageServer$/i.te
 const fwd=(m,x,y)=>({x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]}),inv=(m,X,Y)=>{const D=m[0]*m[3]-m[1]*m[2],u=X-m[4],v=Y-m[5];return{x:(m[3]*u-m[2]*v)/D,y:(m[0]*v-m[1]*u)/D}};
 function paint(g,f,z,x,y,S,ox=0,oy=0){const s=S*2**z,m=f.m;g.save();g.setTransform(m[0]*s,m[1]*s,m[2]*s,m[3]*s,m[4]*s-x*S+ox,m[5]*s-y*S+oy);g.imageSmoothingQuality='high';
   if(!f.hi){g.drawImage(f.bmp,0,0);g.restore();return}
-  // the large scan covers the same picture as the medium one: draw just the part under this tile
-  const W=f.bmp.naturalWidth||f.bmp.width,H=f.bmp.naturalHeight||f.bmp.height,w=f.hi.naturalWidth,h=f.hi.naturalHeight,c=g.canvas,q=[[0,0],[c.width,0],[c.width,c.height],[0,c.height]].map(([a,b])=>inv(m,(a-ox+x*S)/s,(b-oy+y*S)/s)),X=q.map(p=>p.x),Y=q.map(p=>p.y),
-    x0=Math.max(0,Math.min(...X)-1),y0=Math.max(0,Math.min(...Y)-1),x1=Math.min(W,Math.max(...X)+1),y1=Math.min(H,Math.max(...Y)+1);
-  if(x1>x0&&y1>y0)g.drawImage(f.hi,x0*w/W,y0*h/H,(x1-x0)*w/W,(y1-y0)*h/H,x0,y0,x1-x0,y1-y0);g.restore()}
+  // The large scan has the same width and top edge, without the credit strip that medium scans add below. Draw just the part under this tile
+  const W=f.bmp.naturalWidth||f.bmp.width,H=f.bmp.naturalHeight||f.bmp.height,k=f.hi.naturalWidth/W,c=g.canvas,q=[[0,0],[c.width,0],[c.width,c.height],[0,c.height]].map(([a,b])=>inv(m,(a-ox+x*S)/s,(b-oy+y*S)/s)),X=q.map(p=>p.x),Y=q.map(p=>p.y),
+    x0=Math.max(0,Math.min(...X)-1),y0=Math.max(0,Math.min(...Y)-1),x1=Math.min(W,Math.max(...X)+1),y1=Math.min(H,f.hi.naturalHeight/k,Math.max(...Y)+1);
+  if(x1>x0&&y1>y0)g.drawImage(f.hi,x0*k,y0*k,(x1-x0)*k,(y1-y0)*k,x0,y0,x1-x0,y1-y0);g.restore()}
 const PhotoLayer=L.GridLayer.extend({createTile(c){const t=document.createElement('canvas');t.width=t.height=256;paint(t.getContext('2d'),this.options.f,c.z,c.x,c.y,256);return t}});
 const url=(f,z,x,y)=>f.src==='g'?arc(f,z,x,y):f.src==='l'?`${LINZ}${f.id}/WebMercatorQuad/${z}/${x}/${y}.webp?api=${encodeURIComponent(key)}`:f.tpl.replace('{level}',z).replace('{row}',y).replace('{col}',x);
 const grab=(u,ms=20000)=>fetch(u,{signal:AbortSignal.timeout(ms)});
@@ -451,21 +451,22 @@ async function film(f){ // an unaligned scan, shown on its own over the map
   if(filmOf===f)return;filmOf=f;if(fm){fm.remove();fm=null}
   const im=await busy(scanOf(f));if(filmOf!==f||!im)return;const u=im.src;
   say('');const B=[[-im.naturalHeight,0],[0,im.naturalWidth]];fm=L.map('film',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false,zoomControl:false});
-  L.control.zoom({position:'bottomright'}).addTo(fm);filmPic=L.imageOverlay(f.hi?f.hi.src:u,B).addTo(fm);fm.fitBounds(B);
+  L.control.zoom({position:'bottomright'}).addTo(fm);filmPic=L.imageOverlay(f.hi?f.hi.src:u,filmBox(f)).addTo(fm);L.control.attribution({prefix:'Sourced from <a href="https://retrolens.co.nz/" target="_blank" rel="noopener">retrolens.nz</a> and licensed by LINZ CC BY 3.0'}).addTo(fm);fm.fitBounds(B);
 }
 function filmThumb(f,c){const i=f.im,k=Math.max(c.width/i.naturalWidth,c.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;c.getContext('2d').drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h)}
 /* Retrolens also keeps a much larger scan. It is fetched only on request, and only one is held at a time. */
 let bigOne=null;
 function filmTools(){const f=cur,raw=!!f&&f.src==='u',own=!!f&&(raw||f.auto)&&!pm;$('filmBar').hidden=!own;if(!own)return;$('filmAl').hidden=!raw;
   const b=$('filmHi');b.disabled=!!f.hiWait;b.hidden=!!f.noHi;b.textContent=f.hi?'Full detail is on':f.hiWait?'Loading full detail':'Full detail (6\u201318 MB)';b.setAttribute('aria-pressed',!!f.hi)}
-function redraw(f){for(const k of['A','B'])if(layers[k]&&layers[k].f===f)layers[k].redraw();if(filmOf===f&&filmPic)filmPic.setUrl((f.hi||f.im).src)}
+function redraw(f){for(const k of['A','B'])if(layers[k]&&layers[k].f===f)layers[k].redraw();if(filmOf===f&&filmPic){filmPic.setUrl((f.hi||f.im).src);filmPic.setBounds(filmBox(f))}}
+const filmBox=f=>[[f.hi?-f.hi.naturalHeight*f.im.naturalWidth/f.hi.naturalWidth:-f.im.naturalHeight,0],[0,f.im.naturalWidth]];
 $('filmHi').onclick=async()=>{const f=cur;if(!f||f.hiWait)return;stop();
   if(f.hi){f.hi=null;bigOne=null;redraw(f);return filmTools()}
   f.hiWait=true;filmTools();let im=null;
   try{im=await busy((async()=>{await scanOf(f);return picture(scan(f.stem,'High'),240000)})(),'Loading the large scan. This can take a minute or two.')}catch{}
   f.hiWait=false;
   const w=f.im&&f.im.naturalWidth,h=f.im&&f.im.naturalHeight;
-  if(!im||!w||im.naturalWidth<=w*1.1||Math.abs(im.naturalWidth/im.naturalHeight/(w/h)-1)>.01){f.noHi=true;say('A larger scan of this photo is not available.',4000)}
+  if(!im||!w||im.naturalWidth<=w*1.1||im.naturalHeight*w/im.naturalWidth>h+3||im.naturalHeight*w/im.naturalWidth<h*.9){f.noHi=true;say('A larger scan of this photo is not available.',4000)}
   else if(frames.includes(f)){if(bigOne&&bigOne!==f){bigOne.hi=null;redraw(bigOne)}f.hi=im;bigOne=f;redraw(f);}
   filmTools()};
 $('filmAl').onclick=()=>{const f=cur;stop();load({title:f.title.replace('Retrolens ',''),date:f.from,stem:f.stem})};
