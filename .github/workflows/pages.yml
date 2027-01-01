@@ -70,4 +70,5 @@ jobs:
             [ ${#N[@]} -eq 0 ] || python3 tools/store_photos.py "${N[@]}"
           else
             python3 tools/store_photos.py
+            pip install -q opencv-python-headless && python3 tools/compare_scans.py Crown_1407_3292_33 Crown_1052_J_2 Crown_298_A_12 Crown_524_C_7 Crown_5049_W_1 Crown_3697_B_11
           fi
