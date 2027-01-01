@@ -342,7 +342,7 @@ async function openRetro(){
   $('rMsg').textContent=note+(list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
   $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>f.src!=='e'&&num(f.title)===num(s.sn));
     const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
-    d.append(el('b',s.year||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.n>1?` (best of ${s.n})`:''}`));
+    d.append(el('b',(s.date?s.date.slice(0,4):s.year)||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.n>1?` (best of ${s.n})`:''}`));
     if(have)d.append(el('em','On timeline'));else{const ready=s.run!=null&&s.photo!=null,b=el('button',ready?'Load':'Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>{const w={title:ready?ref:s.sn+', run , photo ',date:s.date||(s.year?''+s.year:'')};ready&&s.date?load(w):ask(w)};d.append(b)}return d}));
 }
 function choose(w){want=w;$('file').value='';$('file').click()}
