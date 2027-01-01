@@ -172,7 +172,7 @@ async function findEsri(id){
     await pool(hit,6,async h=>{
       let a={};try{const q=new URLSearchParams({f:'json',where:'1=1',outFields:'SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES',geometry:JSON.stringify({spatialReference:{wkid:4326},x:place.lng,y:place.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects'});
         const m=await(await grab(`${h.meta}/${23-z}/query?${q}`)).json();a=m.features?.[0]?.attributes||{}}catch{}
-      const d=a.SRC_DATE2?new Date(a.SRC_DATE2).toISOString().slice(0,10):null;
+      const d=a.SRC_DATE2>9e11?new Date(a.SRC_DATE2).toISOString().slice(0,10):null;
       got.push({src:'e',id:'e'+h.n,title:"Esri World Imagery Wayback, release "+h.rel,from:d||h.rel,to:d||h.rel,gsd:a.SAMP_RES||.5,kind:'e',by:[a.NICE_DESC,a.SRC_DESC].filter(Boolean).join(', ')||'Esri',undated:!d,tpl:h.tpl,max:19,rel:h.rel,size:h.size})});
     if(id!==run)return;
     got.sort((a,b)=>a.rel<b.rel?-1:1);const seen=new Set();
