@@ -3,3 +3,5 @@
 # Broken Hill Road sample site, above
 # Central Auckland
 -36.8485,174.7633
+# Central Christchurch
+-43.5321,172.6362

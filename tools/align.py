@@ -315,8 +315,8 @@ def save(f, ref):
     (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, ref=ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
 
 
-def fail(f):
-    DB.mkdir(parents=True, exist_ok=True); (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, failed=1)))
+def fail(stem, w=0, h=0):
+    DB.mkdir(parents=True, exist_ok=True); (DB / f'{stem}.json').write_text(json.dumps(dict(w=w, h=h, failed=1)))
 
 
 def run(place, mt, shard, shards):
@@ -352,15 +352,17 @@ def run(place, mt, shard, shards):
                 if holds(old, site): first = None; break
                 continue
             f = film(v)
-            if f is None: continue
+            if f is None:
+                if shards: fail(v['stem'])
+                continue
             if not shards: first = first or f; continue
-            if not attempt(mt, f, near(f, refs)[:3], [], site, lat): fail(f)
+            if not attempt(mt, f, near(f, refs)[:3], [], site, lat): fail(f.stem, f.w, f.h)
             elif holds(load(f.stem), site): break
             else: print(f'{f.date} {f.stem}: true position misses the site', flush=True)
         if first is not None: todo.append(first)
     if shards: return
     done = [f for f in done if f]
-    stop = time.time() + 900; moved = True
+    stop = time.time() + 240; moved = True
     while moved and todo and done: # each success can help its neighbours in time
         moved = False
         for f in near_first(todo, done):
