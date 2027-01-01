@@ -1,5 +1,5 @@
 """Build index.html from src/, vendor/ and data/. Set LINZ_BASEMAPS_KEY to bake in a key."""
-import json, os, pathlib, sys
+import json, os, pathlib, re, sys
 R = pathlib.Path(__file__).parent
 read = lambda p: (R / p).read_text(encoding='utf-8')
 out = R / (sys.argv[1] if len(sys.argv) > 1 else 'index.html')
@@ -19,4 +19,6 @@ for mark, text in {
     html = html.replace(mark, text)
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(html, encoding='utf-8')
+if key and not re.fullmatch(r'[cd][0-9a-hjkmnp-tv-z]{26}', key.lower()):
+    print('WARNING: this does not look like a LINZ Basemaps key, which is c or d followed by 26 letters and digits')
 print(f'{out}: {len(html):,} characters, key {"included" if key else "not set"}')

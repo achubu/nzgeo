@@ -100,7 +100,7 @@ const FOOT='/*FOOT*/';
 {
 const $=i=>document.getElementById(i),LINZ='https://basemaps.linz.govt.nz/v1/tiles/',WB='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
 const store={get(k,d){try{const v=localStorage.getItem('stnz-'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('stnz-'+k,JSON.stringify(v))}catch{}}};
-let key=store.get('key','')||BUILT_IN_KEY,useEsri=store.get('esri',true),useSat=store.get('sat',false),extra=store.get('extra',''),lds=store.get('lds','');
+let key=(store.get('key','')||BUILT_IN_KEY).toLowerCase(),useEsri=store.get('esri',true),useSat=store.get('sat',false),extra=store.get('extra',''),lds=store.get('lds','');
 let place=null,frames=[],cur=null,other=null,comparing=false,split=.5,timer=null,run=0,drawing=false,outline=[],layers={A:null,B:null},problems=[];
 const map=L.map('map',{zoomControl:false,maxZoom:22,minZoom:5}).setView([-41,173],5);
 L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false}).addTo(map);
@@ -392,10 +392,10 @@ $('delP').onclick=async()=>{const id=cur.id;$('detail').close();mem=mem.filter(x
 /* ---------- dialogs ---------- */
 const settings=()=>{$('key').value=key;$('useEsri').checked=useEsri;$('useSat').checked=useSat;$('extra').value=extra;$('lds').value=lds;$('settings').showModal()};
 $('setBtn').onclick=$('wkey').onclick=settings;$('setX').onclick=()=>$('settings').close();
-$('setOk').onclick=()=>{const v=$('key').value.trim(),m=v.match(/[?&]api=([^&\s]+)/);key=m?decodeURIComponent(m[1]):v;useEsri=$('useEsri').checked;useSat=$('useSat').checked;lds=$('lds').value.trim();store.set('lds',lds);extra=$('extra').value.trim();store.set('extra',extra);if(!key)key=BUILT_IN_KEY;store.set('key',key===BUILT_IN_KEY?'':key);store.set('esri',useEsri);store.set('sat',useSat);$('settings').close();if(place)open(place)};
+$('setOk').onclick=()=>{const v=$('key').value.trim(),m=v.match(/[?&]api=([^&\s]+)/);key=(m?decodeURIComponent(m[1]):v).toLowerCase();useEsri=$('useEsri').checked;useSat=$('useSat').checked;lds=$('lds').value.trim();store.set('lds',lds);extra=$('extra').value.trim();store.set('extra',extra);if(!key)key=BUILT_IN_KEY.toLowerCase();store.set('key',key===BUILT_IN_KEY.toLowerCase()?'':key);store.set('esri',useEsri);store.set('sat',useSat);$('settings').close();if(place)open(place)};
 $('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'?'Retrolens, licensed by LINZ CC BY 3.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
   $('dL').replaceChildren(...rows.flatMap(([a,b])=>[el('dt',a),el('dd',b)]));$('fixP').hidden=$('delP').hidden=f.src!=='p';$('detail').showModal()};$('dX').onclick=()=>$('detail').close();
 document.addEventListener('keydown',e=>{if(e.target.closest('input,dialog')||!frames.length)return;if(e.key==='ArrowLeft'){e.preventDefault();stop();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();stop();step(1)}},true);
-const h=location.hash.match(/^#(-?[\d.]+),(-?[\d.]+)$/);if(h)open({lat:+h[1],lng:+h[2],name:h[1]+', '+h[2]});
+const h=location.hash.match(/^#(-?[\d.]+),(-?[\d.]+)$/);if(h)open({lat:+h[1],lng:+h[2],name:h[1]+', '+h[2]});else if(key)$('eg').click();
 }
 </script></body></html>

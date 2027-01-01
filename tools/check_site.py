@@ -1,0 +1,34 @@
+"""Open the published site in a real browser and report what loads. Keys are removed from the output."""
+import base64, collections, re, sys
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+SITE = sys.argv[1]
+hide = lambda t: re.sub(r'(api|key)=[^&\s"\']+', r'\1=HIDDEN', str(t))
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for name, spot in {'Porirua': '-41.15839,174.81938', 'Auckland': '-36.8485,174.7633', 'Christchurch': '-43.5321,172.6362'}.items():
+        pg = b.new_page(viewport={'width': 390, 'height': 844})
+        seen, notes = collections.Counter(), []
+        def done(r):
+            k = (urlsplit(r.url).hostname, r.status); seen[k] += 1
+            if r.status >= 400 and seen[k] <= 2:
+                try: body = r.text()[:160]
+                except Exception: body = ''
+                notes.append(f'{r.status} {hide(r.url)[:230]} {body}')
+        def fail(r):
+            k = (urlsplit(r.url).hostname, r.failure); seen[k] += 1
+            if seen[k] <= 2: notes.append(f'FAILED {r.failure} {hide(r.url)[:230]}')
+        pg.on('response', done); pg.on('requestfailed', fail)
+        pg.on('pageerror', lambda e: notes.append('PAGE ERROR ' + hide(e)))
+        pg.on('console', lambda m: m.type == 'error' and len(notes) < 25 and notes.append('CONSOLE ' + hide(m.text)[:200]))
+        pg.goto(f'{SITE}#{spot}')
+        try: pg.wait_for_function("/^\\d+ images?$/.test(document.querySelector('#status').textContent)", timeout=120000)
+        except Exception: notes.append('search did not finish')
+        pg.wait_for_timeout(5000)
+        print(f'=== {name}: {pg.inner_text("#status")}'); print('message:', pg.inner_text('#msg') if pg.is_visible('#msg') else 'none')
+        print('timeline:', ' | '.join(pg.locator('#strip button').evaluate_all("b=>b.map(x=>x.innerText.replace(/\\n+/g,' '))")))
+        for k, v in sorted(seen.items(), key=str): print('  ', *k, 'x', v)
+        for n in notes[:12]: print('   -', n)
+        print('SHOT', name, base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
+        pg.close()
+    b.close()
