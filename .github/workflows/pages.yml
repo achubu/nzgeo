@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Align photos]
+    types: [completed]
 permissions:
   contents: read
   pages: write
@@ -12,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -34,6 +38,7 @@ jobs:
         run: python3 tools/photo_index.py photos
         env:
           LINZ_DATA_KEY: ${{ secrets.LINZ_DATA_API }}
+      - run: cp -r data/aligned _site/aligned
       - run: if [ -f photos/index.json ]; then cp -r photos _site/photos; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

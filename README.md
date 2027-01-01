@@ -23,6 +23,14 @@ The published page contains the key, so anyone using the site can read it. Use L
 
 Retrolens placements stay in the browser they were made in. Nothing is uploaded.
 
+## Lining up the old photos
+
+`tools/align.py` matches Retrolens photos to the closest-dated LINZ survey with two free models, LightGlue (with DISK) and LoFTR, and saves the matched points in `data/aligned/`. That folder is a reusable database: one aligned photo serves every address it covers.
+
+To add an address: search for it on the site, press **Retrolens**, then **Line these up automatically**, and submit the GitHub issue that opens. Only the repository owner can start it. You can also add a line to `data/sites.txt`, or run **Actions > Align photos**.
+
+Photos that cannot be matched confidently are left for aligning by hand.
+
 ## Build
 
 `python3 build.py` writes `index.html`. No packages are needed. Edit `src/app.html`, not the output.

@@ -8,10 +8,8 @@ only used here, never written to the output, and never printed.
 import collections, json, math, os, pathlib, shutil, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 KEY = os.environ.get('LINZ_DATA_KEY', '').strip()
-OUT = pathlib.Path(sys.argv[1]); TMP = OUT.with_name(OUT.name + '.part')
+OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'photos'); TMP = OUT.with_name(OUT.name + '.part')
 PAGE, E0, N1, B, PAD = 20000, 1_000_000, 6_250_000, 16000, 1000
-if not KEY:
-    sys.exit('No key: the LINZ_DATA_API secret is missing or empty')
 
 
 def page(start):
@@ -84,6 +82,8 @@ def add(features, blocks):
 
 
 def main():
+    if not KEY:
+        sys.exit('No key: the LINZ_DATA_API secret is missing or empty')
     blocks = collections.defaultdict(lambda: collections.defaultdict(list)); total = start = 0
     first = page(0); print('fields:', ', '.join(sorted(first[0]['properties'])), flush=True)
     total += add(first, blocks); start = PAGE
