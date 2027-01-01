@@ -23,7 +23,7 @@ The published page contains the key, so anyone using the site can read it. Use L
 
 Placements made by hand stay in the browser they were made in. Nothing is uploaded.
 
-When the service has a storage bucket (`PHOTOS`), it keeps its own copy of each automatically lined-up photo, with its source and licence. The app uses that copy first and Retrolens second. `MAX_PHOTOS` and `MAX_BYTES` hold the total under 9 GB, inside R2's free 10 GB.
+The service keeps its own copy of each automatically lined-up photo in Cloudflare KV, with its source and licence. The app uses that copy first and Retrolens second. KV's free plan needs no payment card and holds 1 GB, roughly 800 photos (`MAX_PHOTOS`). Beyond that, photos load from Retrolens.
 
 ## Lining up the old photos
 

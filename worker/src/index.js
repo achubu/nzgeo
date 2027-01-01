@@ -39,7 +39,8 @@ async function progress(env, run) {
 }
 
 // ---------- our own copies of the lined-up Retrolens photos ----------
-// Limits that keep storage inside R2's free 10 GB: at most MAX_PHOTOS files of at most MAX_BYTES each (4000 x 2.25 MB = 9 GB).
+// Kept in Workers KV, which on the free plan needs no payment card: past 1 GB, or the daily limits, calls fail instead of
+// being billed. Every failure here falls back to sending the browser to Retrolens.
 // Only photos in the site's own list can be stored, so this cannot be used to copy anything else.
 let list = { at: 0, names: new Set() };
 async function listed(env, stem) {
@@ -58,15 +59,21 @@ async function photo(req, env, ctx, stem) {
     'x-credit': 'Sourced from retrolens.nz and licensed by LINZ CC BY 3.0' };
   const head = req.method === 'HEAD';
   if (env.PHOTOS) {
-    const o = head ? await env.PHOTOS.head(key) : await env.PHOTOS.get(key);
-    if (o) return new Response(head ? null : o.body, { headers: { ...headers, 'content-length': String(o.size), 'x-copy': 'stored' } });
+    try {
+      const { value } = await env.PHOTOS.getWithMetadata(key, 'stream');
+      if (value && head) await value.cancel();
+      if (value) return new Response(head ? null : value, { headers: { ...headers, 'x-copy': 'stored' } });
+    } catch (e) { console.log('read', String(e)); return Response.redirect(source, 302); }
   }
   if (!env.PHOTOS || !await listed(env, stem)) return Response.redirect(source, 302);
   const r = await fetch(source, { headers: { 'user-agent': 'nzgeo photo copy (github.com/achubu/nzgeo)' } });
   if (!r.ok || !/^image\/jpe?g/.test(r.headers.get('content-type') || '')) return new Response('Not found', { status: 404 });
-  const data = await r.arrayBuffer(), keep = data.byteLength <= Number(env.MAX_BYTES) && list.names.size <= Number(env.MAX_PHOTOS);
-  if (keep) ctx.waitUntil(env.PHOTOS.put(key, data, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { source, licence: 'CC BY 3.0, LINZ, via retrolens.nz' } }));
-  return new Response(head ? null : data, { headers: { ...headers, 'x-copy': keep ? 'new' : 'not kept' } });
+  const data = await r.arrayBuffer(); let copy = 'not kept';
+  if (data.byteLength <= Number(env.MAX_BYTES) && list.names.size <= Number(env.MAX_PHOTOS)) {
+    const put = env.PHOTOS.put(key, data, { metadata: { source, licence: 'CC BY 3.0, LINZ, via retrolens.nz' } }).then(() => 'new', e => { console.log('write', String(e)); return 'not kept'; });
+    if (head) copy = await put; else { copy = 'new'; ctx.waitUntil(put); }
+  }
+  return new Response(head ? null : data, { headers: { ...headers, 'x-copy': copy } });
 }
 
 export default {
