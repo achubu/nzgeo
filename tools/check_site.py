@@ -1,9 +1,14 @@
 """Open the published site in a real browser and report what loads. Keys are removed from the output."""
-import base64, collections, re, sys
+import base64, collections, pathlib, re, sys, urllib.request
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 SITE = sys.argv[1]
 hide = lambda t: re.sub(r'(api|key)=[^&\s"\']+', r'\1=HIDDEN', str(t))
+service = (pathlib.Path(__file__).parent.parent / 'data/service.txt').read_text().strip()
+if service:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(service + '/', headers={'User-Agent': 'nzgeo check'}), timeout=30) as r: print('service:', r.status, r.read(200).decode())
+    except Exception as e: print('service:', e)
 with sync_playwright() as p:
     b = p.chromium.launch()
     for name, spot in {'Porirua': '-41.15839,174.81938', 'Auckland': '-36.8485,174.7633', 'Christchurch': '-43.5321,172.6362'}.items():
