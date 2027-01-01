@@ -70,7 +70,7 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 <div id="axis" aria-hidden="true"></div><div id="strip"></div></footer>
 <dialog id="settings"><h2>Settings</h2><p>The dated aerial surveys come from LINZ Basemaps, which needs a free key. Open <a href="https://basemaps.linz.govt.nz/" target="_blank" rel="noopener">basemaps.linz.govt.nz</a>, open its menu, copy the API key (or the whole XYZ link) and paste it here. Standard keys last 90 days.</p>
 <label for="key">LINZ Basemaps key or link</label><input id="key" type="text" autocomplete="off" spellcheck="false">
-<label for="lds">LINZ Data Service key (optional)</label><input id="lds" type="text" autocomplete="off" spellcheck="false"><small>A different free key, from <a href="https://data.linz.govt.nz/" target="_blank" rel="noopener">data.linz.govt.nz</a>. It adds exact Retrolens run and photo numbers.</small>
+<label for="lds">LINZ Data Service key (optional)</label><input id="lds" type="text" autocomplete="off" spellcheck="false"><small>A different free key, from <a href="https://data.linz.govt.nz/" target="_blank" rel="noopener">data.linz.govt.nz</a>. Only needed if the Retrolens list shows no photo numbers. It adds exact Retrolens run and photo numbers.</small>
 <label class="check"><input type="checkbox" id="useEsri"> Include Esri's satellite archive (2014 on)</label>
 <label class="check"><input type="checkbox" id="useSat"> Include 10 m satellite images (fields and landforms only)</label>
 <label for="extra">Extra council layers, one per line</label><textarea id="extra" rows="3" spellcheck="false" placeholder="1959 https://.../MapServer"></textarea><small>Year or year range, then the ArcGIS MapServer or ImageServer address.</small>
@@ -320,6 +320,20 @@ async function surveysHere(){
   let k=(cy%32)*32+cx%32,v=0;for(let i=0;i<b[1].length;i+=2){if(k<b[1][i+1]){v=b[1][i];break}k-=b[1][i+1]}
   if(!v)return[];let s=0;return b[0][v-1].map(d=>{s+=d;const[n,y,c]=foot.s[s];return{sn:n,year:y,scale:c}});
 }
+let hasIndex=null;
+async function indexedHere(){ // photo numbers from the files beside the page; null if this copy has none
+  if(!/^https?:/.test(location.protocol))return null;
+  if(hasIndex===null)try{hasIndex=(await grab('photos/index.json')).ok}catch{return null}
+  if(!hasIndex)return null;
+  const q=nztm(place.lat,place.lng),r=await grab(`photos/${Math.floor((q.e-1e6)/16000)}_${Math.floor((625e4-q.n)/16000)}.json`,60000),by=new Map();
+  if(r.status===404)return by;if(!r.ok)throw new Error(r.status);
+  for(const[sn,scale,date,l]of await r.json())for(const[run,photo,x0,y0,...d]of l){
+    const P=[[x0,y0]];for(let i=0;i<d.length;i+=2)P.push([x0+d[i],y0+d[i+1]]);
+    let inside=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,e]=P[j];if(b>q.n!==e>q.n&&q.e<(c-a)*(q.n-b)/(e-b)+a)inside=!inside}
+    if(!inside)continue;
+    const c=P.reduce((a,v)=>[a[0]+v[0]/P.length,a[1]+v[1]/P.length],[0,0]),o={sn,run,photo,scale,date,d:Math.hypot(c[0]-q.e,c[1]-q.n)},w=by.get(sn);
+    if(!w||o.d<w.d)by.set(sn,{...o,n:(w?w.n:0)+1});else w.n++}
+  return by}
 async function framesHere(){ // every photo whose footprint covers the site, best-centred one per survey
   const q=new URLSearchParams({key:lds,layer:'51002',x:place.lng,y:place.lat,max_results:100,radius:1,geometry:true,with_field_names:true});
   const r=await grab('https://data.linz.govt.nz/services/query/v1/vector.json?'+q);if(!r.ok)throw new Error(r.status);
@@ -336,10 +350,12 @@ async function openRetro(){
   $('rList').replaceChildren();$('rMsg').textContent='Looking up surveys';$('retroD').showModal();const at=place;
   let list=[],note='';
   try{list=await surveysHere()}catch{note='The built-in survey list could not be opened in this browser. '}
-  if(lds)try{const r=await framesHere();for(const[k,v]of r.by){const e=list.find(x=>x.sn===k);e?Object.assign(e,v):list.push({...v,year:v.date?+v.date.slice(0,4):null})}if(r.full)note+='More than 100 photos cover this site, so some photo numbers may be missing. '}catch{note+='Photo numbers could not be looked up. Check the LINZ Data Service key in Settings. '}
+  let exact=null;try{exact=await indexedHere()}catch{note+='Photo numbers could not be loaded. '}
+  if(exact)list=[...exact.values()].map(v=>({...v,year:v.date?+v.date.slice(0,4):null}));
+  else if(lds)try{const r=await framesHere();for(const[k,v]of r.by){const e=list.find(x=>x.sn===k);e?Object.assign(e,v):list.push({...v,year:v.date?+v.date.slice(0,4):null})}if(r.full)note+='More than 100 photos cover this site, so some photo numbers may be missing. '}catch{note+='Photo numbers could not be looked up. Check the LINZ Data Service key in Settings. '}
   for(const[a,o,k]of KNOWN)if(Math.hypot(a-at.lat,(o-at.lng)*.75)<.002)for(const e of list)if(k[e.sn]&&e.run==null)[e.run,e.photo,e.date]=k[e.sn];
   if(at!==place)return;list.sort((a,b)=>(a.date||a.year+'')<(b.date||b.year+'')?-1:1);
-  $('rMsg').textContent=note+(list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
+  $('rMsg').textContent=note+(exact&&list.length?`${list.length} film surveys have a photo covering this site. The best-centred one is listed for each. Not all may be on Retrolens.`:list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
   $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>f.src!=='e'&&num(f.title)===num(s.sn));
     const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
     d.append(el('b',(s.date?s.date.slice(0,4):s.year)||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.n>1?` (best of ${s.n})`:''}`));

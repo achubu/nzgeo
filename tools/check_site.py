@@ -30,5 +30,6 @@ with sync_playwright() as p:
         for k, v in sorted(seen.items(), key=str): print('  ', *k, 'x', v)
         for n in notes[:12]: print('   -', n)
         print('SHOT', name, base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
+        pg.click('#retro'); pg.wait_for_timeout(6000); print('retrolens:', pg.inner_text('#rMsg')); print('   ', ' | '.join(pg.locator('#rList > div').evaluate_all("b=>b.map(x=>x.innerText.replace(/\\n+/g,' '))")))
         pg.close()
     b.close()

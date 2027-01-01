@@ -21,6 +21,20 @@ jobs:
       - run: python3 build.py _site/index.html
         env:
           LINZ_BASEMAPS_KEY: ${{ secrets.LINZ_KEY }}
+      - id: month
+        run: echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - id: photos
+        uses: actions/cache@v4
+        with:
+          path: photos
+          key: photos-v1-${{ steps.month.outputs.month }}
+      - name: Index historical photos
+        if: steps.photos.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: python3 tools/photo_index.py photos
+        env:
+          LINZ_DATA_KEY: ${{ secrets.LINZ_DATA_API }}
+      - run: if [ -f photos/index.json ]; then cp -r photos _site/photos; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
       - id: deploy

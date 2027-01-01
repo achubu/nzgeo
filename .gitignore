@@ -2,3 +2,5 @@ _site/
 index.html
 .env
 __pycache__/
+photos/
+photos.part/
