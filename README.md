@@ -5,7 +5,7 @@ Enter a New Zealand address and see every overhead image of it on one timeline.
 ## Put it online
 
 1. **Settings > Pages > Source:** choose **GitHub Actions**.
-2. **Settings > Secrets and variables > Actions > New repository secret:** name `LINZ_BASEMAPS_KEY`, value the key from the menu at https://basemaps.linz.govt.nz/.
+2. **Settings > Secrets and variables > Actions > New repository secret:** name `LINZ_KEY`, value the key from the menu at https://basemaps.linz.govt.nz/.
 3. **Actions > Publish site > Run workflow.**
 
 The published page contains the key, so anyone using the site can read it. Use LINZ's free Developer key for a public site: it does not expire and LINZ can restrict it to your address. Standard keys last 90 days; to replace one, update the secret and run the workflow again. Never commit a key to this repository.
