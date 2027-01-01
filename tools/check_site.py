@@ -11,7 +11,7 @@ if service:
     except Exception as e: print('service:', e)
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for name, spot in {'Porirua': '-41.15839,174.81938', 'Auckland': '-36.8485,174.7633', 'Christchurch': '-43.5321,172.6362'}.items():
+    for name, spot in {'Porirua': '-41.15839,174.81938', 'Auckland': '-36.8485,174.7633', 'Christchurch': '-43.5321,172.6362', 'Dunedin': '-45.8742,170.5036'}.items():
         pg = b.new_page(viewport={'width': 390, 'height': 844})
         seen, notes, ok, bad = collections.Counter(), [], [], []
         def done(r):
