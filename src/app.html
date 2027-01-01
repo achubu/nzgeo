@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Site timeline NZ</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{--paper:#f3f5f1;--ink:#16221f;--dim:#586661;--line:#cbd3cd;--red:#d3222a;--deep:#1d3a36}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;background:var(--paper);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--deep)}button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #2a7fd4;outline-offset:1px}
+header{display:flex;gap:8px;padding:8px 10px;align-items:center;border-bottom:1px solid var(--line);position:relative;z-index:1200;background:var(--paper)}
+h1{font-size:18px;margin:0 8px 0 2px;white-space:nowrap}
+#search{display:flex;flex:1;gap:6px;max-width:620px}#q{flex:1;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;background:#fff;font-size:16px}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+#results{position:absolute;top:100%;left:10px;right:10px;max-width:700px;background:#fff;border:1px solid var(--line);border-radius:0 0 8px 8px;box-shadow:0 8px 24px #0003;max-height:50vh;overflow:auto}
+#results button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 14px}
+#results p{margin:0;padding:12px 14px}
+#stage{position:relative;background:#26302d}#map{position:absolute;inset:0;background:#26302d}
+.tag{position:absolute;z-index:900;top:10px;background:#fff;padding:5px 11px;border-radius:4px;font-weight:700;font-size:20px;box-shadow:0 1px 5px #0006;pointer-events:none}
+.tag small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+#tagA{left:10px;max-width:60%}#tagB{right:10px;text-align:right;max-width:45%}
+#divider{position:absolute;z-index:890;top:0;bottom:0;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}
+#divider::before{content:"";position:absolute;left:20px;width:4px;top:0;bottom:0;background:#fff;box-shadow:0 0 4px #000a}
+#divider::after{content:"\2194";position:absolute;top:50%;left:0;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 1px 5px #0008}
+#welcome{position:absolute;inset:0;z-index:950;background:var(--deep);color:#fff;display:grid;place-content:center;padding:24px;text-align:left;overflow:auto}
+#welcome>div{max-width:560px}#welcome h2{font-size:clamp(28px,6vw,46px);line-height:1.08;margin:0 0 12px}#welcome button{color:var(--ink);margin:6px 6px 0 0}
+#msg{position:absolute;z-index:940;bottom:34px;left:50%;transform:translateX(-50%);background:#fff;border-left:5px solid var(--red);padding:8px 14px;border-radius:4px;box-shadow:0 2px 10px #0005;width:max-content;max-width:calc(100% - 24px);font-size:15px}
+footer{border-top:1px solid var(--line);background:var(--paper);padding-bottom:env(safe-area-inset-bottom)}
+#bar{display:flex;gap:6px;padding:8px 10px 4px;align-items:center;overflow-x:auto}#bar button{flex:none}#status{margin-left:auto;font-size:14px;color:var(--dim);white-space:nowrap;padding-left:8px}
+#axis{position:relative;height:38px;margin:0 20px;cursor:pointer;touch-action:none}
+#axis::before{content:"";position:absolute;left:0;right:0;top:12px;height:2px;background:var(--ink)}
+#axis i{position:absolute;top:5px;width:3px;height:16px;margin-left:-1px;background:var(--ink)}#axis i.e{background:#4b83b5}#axis i.on{background:var(--red);top:0;height:25px;width:5px;margin-left:-2px;z-index:2}
+#axis span{position:absolute;top:21px;font-size:13px;color:var(--dim);transform:translateX(-50%)}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:4px 10px 10px;scrollbar-width:thin;min-height:122px}
+#strip button{flex:0 0 104px;padding:0;height:106px;overflow:hidden;display:flex;flex-direction:column;border-width:2px;text-align:left}
+#strip button canvas{width:100%;height:62px;background:#26302d;display:block;flex:none}#strip b{font-size:14px;padding:2px 6px 0;line-height:1.25}#strip small{font-size:13px;color:var(--dim);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+#strip button.on{border-color:var(--red);background:#fff;color:var(--ink)}#strip button.b{border-color:#2a7fd4}#strip p{margin:auto;color:var(--dim);padding:0 12px;max-width:640px}
+dialog{border:0;border-radius:10px;max-width:560px;width:calc(100% - 24px);padding:20px;color:var(--ink);background:var(--paper);max-height:88dvh;overflow:auto}dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 8px;font-size:24px}dialog label{display:block;font-weight:600;margin:14px 0 4px}dialog input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:16px;background:#fff}
+dialog textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:inherit}dialog .check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:4px 0}.check input{width:22px;height:22px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
+#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
+.aligning #photo{left:0;top:0;width:50%;bottom:64px}.aligning #map{left:50%;bottom:64px;inset-block-start:0;border-left:4px solid #fff}.aligning #tagA{left:calc(50% + 12px)}.aligning #bar>*:not(#prev):not(#next){display:none}.aligning header{pointer-events:none;opacity:.5}
+@media(max-width:640px){.aligning #photo{width:100%;height:calc(50% - 52px);bottom:auto}.aligning #map{left:0;top:calc(50% - 52px);bottom:104px;border-left:0;border-top:4px solid #fff}.aligning #tagA{left:10px;top:calc(50% - 42px);padding:3px 8px}.aligning #tagA small{display:none}}
+.num{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;border:2px solid #fff;font:700 13px/20px sans-serif;text-align:center}
+#rList{border-top:1px solid var(--line)}#rList div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}#rList b{flex:0 0 46px}#rList span{flex:1;font-size:15px}#rList em{font-style:normal;font-size:14px;color:var(--dim)}#rHow{padding-left:20px;margin:8px 0}#nE{color:var(--red);margin:8px 0 0}dialog small{color:var(--dim)}
+a{color:#1b5f9e}[hidden]{display:none!important}
+.pin{width:18px;height:18px;border:3px solid var(--red);border-radius:50%;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
+.leaflet-control-attribution{font-size:11px}
+@media(max-width:640px){h1{display:none}#search .go{padding:0 12px}.tag{font-size:17px}#strip{min-height:110px}#strip button{flex-basis:92px;height:94px}#strip button canvas{height:50px}}
+@media(max-height:480px){#strip{display:none}}
+</style></head><body>
+<header><h1>Site timeline NZ</h1>
+<form id="search"><input id="q" type="search" aria-label="Address or coordinates" placeholder="NZ address" autocomplete="off"><button class="go">Find</button></form>
+<button id="setBtn">Settings</button><div id="results" hidden></div></header>
+<main id="stage"><div id="map"></div>
+<div id="tagA" class="tag" hidden></div><div id="tagB" class="tag" hidden></div>
+<div id="divider" role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
+<div id="photo" hidden></div><div id="align" hidden><span id="aMsg" role="status"></span><span class="ab"><button id="aUndo">Undo</button><button id="aX">Cancel</button><button id="aOk" class="go" disabled>Place photo</button></span></div>
+<div id="msg" role="status" hidden></div>
+<div id="welcome"><div><h2>See a place change over the decades</h2><p>Enter a New Zealand address to line up every survey photo and satellite image that covers it, oldest to newest.</p><button id="eg">Try 20 Broken Hill Road, Porirua</button><button id="wkey">Add LINZ key</button></div></div>
+</main>
+<footer hidden><div id="bar"><button id="prev" aria-label="Older image">&#9664;</button><button id="play">Play</button><button id="next" aria-label="Newer image">&#9654;</button><button id="cmp" aria-pressed="false">Compare</button><button id="draw" aria-pressed="false">Outline</button><button id="retro">Retrolens</button><button id="info">Details</button><button id="home">Re-centre</button><span id="status" role="status"></span></div>
+<div id="axis" aria-hidden="true"></div><div id="strip"></div></footer>
+<dialog id="settings"><h2>Settings</h2><p>The dated aerial surveys come from LINZ Basemaps, which needs a free key. Open <a href="https://basemaps.linz.govt.nz/" target="_blank" rel="noopener">basemaps.linz.govt.nz</a>, open its menu, copy the API key (or the whole XYZ link) and paste it here. Standard keys last 90 days.</p>
+<label for="key">LINZ Basemaps key or link</label><input id="key" type="text" autocomplete="off" spellcheck="false">
+<label for="lds">LINZ Data Service key (optional)</label><input id="lds" type="text" autocomplete="off" spellcheck="false"><small>A different free key, from <a href="https://data.linz.govt.nz/" target="_blank" rel="noopener">data.linz.govt.nz</a>. It adds exact Retrolens run and photo numbers.</small>
+<label class="check"><input type="checkbox" id="useEsri"> Include Esri's satellite archive (2014 on)</label>
+<label class="check"><input type="checkbox" id="useSat"> Include 10 m satellite images (fields and landforms only)</label>
+<label for="extra">Extra council layers, one per line</label><textarea id="extra" rows="3" spellcheck="false" placeholder="1959 https://.../MapServer"></textarea><small>Year or year range, then the ArcGIS MapServer or ImageServer address.</small>
+<div class="row"><button id="setX">Cancel</button><button id="setOk" class="go">Save</button></div></dialog>
+<dialog id="detail"><h2 id="dT"></h2><dl id="dL"></dl><div class="row"><button id="delP" hidden>Remove photo</button><button id="fixP" hidden>Re-align</button><button id="dX">Close</button></div></dialog>
+<dialog id="retroD"><h2>Retrolens photos here</h2><p id="rMsg" role="status"></p><ol id="rHow"><li>Open <a href="https://retrolens.co.nz/" target="_blank" rel="noopener">Retrolens</a> on a computer and go to this site.</li><li>Find a survey from the list and download the photo that covers the site.</li><li>Press Add beside that survey and choose the file.</li></ol><div id="rList"></div><div class="row"><button id="rAny">Add another photo</button><button id="rX">Close</button></div></dialog>
+<dialog id="newD"><h2>Photo details</h2><label for="nT">Survey, run and photo</label><input id="nT" type="text" placeholder="SN1407, run 3292, photo 33"><label for="nD">Date flown</label><input id="nD" type="text" inputmode="numeric" placeholder="1966-11-01, or just 1966"><p id="nE" role="alert"></p><div class="row"><button id="nX">Cancel</button><button id="nOk" class="go">Next: align</button></div></dialog>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<script>/*LEAFLET_JS*/</script>
+<script>
+/* LINZ surveys: [layer id, title, first day, last day, metres per pixel, [W,S,E,N], kind h/u/r/s, licensor, dates approximate] */
+const SURVEYS=/*DATA*/;
+/* If you host this for other people, ask LINZ for a free Developer key and put it here. */
+const BUILT_IN_KEY='';
+/* Council ArcGIS layers: [title, first day, last day, service address, licence] */
+const EC='https://gisbasemap.ecan.govt.nz/arcgis/rest/services/Imagery/',COUNCIL=[
+...[1925,1935,1940,1945,1950,1955,1960,1965,1970,1975,1980,1985,1990,1995,2000,2010,2015].map(y=>[`Canterbury Maps imagery ${y}-${y+4}`,y+'-01-01',(y+4)+'-12-31',EC+`Canterbury_Imagery_${y}_${y+4}/MapServer`]),
+['Christchurch post-earthquake, Sep 2010','2010-09-01','2010-09-30',EC+'Christchurch_Post_Earthquake_Sep_2010_Imagery/MapServer'],
+['Christchurch post-earthquake, 2011','2011-02-22','2011-12-31',EC+'Christchurch_Post_Earthquake_2011_Imagery/MapServer'],
+['Christchurch post-earthquake, Jun 2011','2011-06-01','2011-06-30',EC+'Christchurch_Post_Earthquake_Jun_2011_Imagery/MapServer'],
+['Christchurch post-earthquake, Dec 2011','2011-12-01','2011-12-31',EC+'Christchurch_Post_Earthquake_Dec_2011_Imagery/MapServer'],
+['Christchurch urban imagery 2016','2016-01-01','2016-12-31',EC+'Christchurch_Urban_Imagery_2016/MapServer']],COUNCIL_BOX=[168.4,-46.1,174.8,-41.5];
+const AC='https://mapspublic.aucklandcouncil.govt.nz/arcgis/rest/services/Raster/AerialPhotography',AK_BOX=[174.1,-37.4,175.7,-35.9],
+GEOMAPS=[['1940s',1940,1949],['1950s',1950,1959],['1960s',1960,1969],['1970s',1970,1979],['1980s',1980,1989],['1990s',1990,1999],['1999OuterIsland',1999],['20002005',2000,2005],['20062009',2006,2009],['20102011',2010,2011],['20152016',2015,2016],['2017',2017],['20192020',2019,2020],['2022',2022],['2024WestAuckland',2024],['20242025',2024,2025]].map(([n,a,b=a])=>[`Auckland Council GeoMaps, ${/s$/.test(n)?n:a===b?a:a+'-'+b}${/Outer/.test(n)?' outer islands':/West/.test(n)?' west Auckland':''}`,a+'-01-01',b+'-12-31',AC+n+'/MapServer']);
+/* Crown Aerial Film Library surveys by 1 km square: derived by UoA-eResearch/NZ_land_use (MIT) from LINZ layer 51002, CC BY 4.0 */
+const FOOT='/*FOOT*/';
+{
+const $=i=>document.getElementById(i),LINZ='https://basemaps.linz.govt.nz/v1/tiles/',WB='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
+const store={get(k,d){try{const v=localStorage.getItem('stnz-'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('stnz-'+k,JSON.stringify(v))}catch{}}};
+let key=store.get('key','')||BUILT_IN_KEY,useEsri=store.get('esri',true),useSat=store.get('sat',false),extra=store.get('extra',''),lds=store.get('lds','');
+let place=null,frames=[],cur=null,other=null,comparing=false,split=.5,timer=null,run=0,drawing=false,outline=[],layers={A:null,B:null},problems=[];
+const map=L.map('map',{zoomControl:false,maxZoom:22,minZoom:5}).setView([-41,173],5);
+L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false}).addTo(map);
+map.createPane('a').style.zIndex=210;map.createPane('b').style.zIndex=220;
+const shape=L.layerGroup().addTo(map);let pin=null;
+const day=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},fmt=s=>day(s).toLocaleDateString('en-NZ',{day:'numeric',month:'short',year:'numeric'});
+const years=f=>{const a=f.from.slice(0,4),b=f.to.slice(0,4);return a===b?a:a+'\u2013'+b.slice(2)};
+const label=f=>f.from===f.to?fmt(f.from):years(f);
+function say(t,ms){$('msg').textContent=t;$('msg').hidden=!t;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('msg').hidden=true,ms)}
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const frac=(lat,lng,z)=>{const n=2**z,r=lat*Math.PI/180;return{x:(lng+180)/360*n,y:(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n}};
+const inBox=(b,la,ln)=>la>=b[1]&&la<=b[3]&&(b[0]<=b[2]?ln>=b[0]&&ln<=b[2]:ln>=b[0]||ln<=b[2]);
+const native=f=>f.max?f.max:Math.min(22,Math.max(13,Math.ceil(Math.log2(156543*Math.cos(.72)/f.gsd))+1));
+const arc=(f,z,x,y)=>{const H=20037508.342789244,t=2*H/2**z,i=/ImageServer$/i.test(f.svc);
+  return`${f.svc}/${i?'exportImage':'export'}?bbox=${[x*t-H,H-(y+1)*t,(x+1)*t-H,H-y*t].map(v=>v.toFixed(3))}&bboxSR=3857&imageSR=3857&size=256,256&format=${i?'jpgpng':'png32'}&transparent=true&f=image`};
+/* A placed photo carries m=[a,b,c,d,e,f]: image pixels to world position (0..1, web mercator) */
+const fwd=(m,x,y)=>({x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]}),inv=(m,X,Y)=>{const D=m[0]*m[3]-m[1]*m[2],u=X-m[4],v=Y-m[5];return{x:(m[3]*u-m[2]*v)/D,y:(m[0]*v-m[1]*u)/D}};
+function paint(g,f,z,x,y,S,ox=0,oy=0){const s=S*2**z,m=f.m;g.save();g.setTransform(m[0]*s,m[1]*s,m[2]*s,m[3]*s,m[4]*s-x*S+ox,m[5]*s-y*S+oy);g.imageSmoothingQuality='high';g.drawImage(f.bmp,0,0);g.restore()}
+const PhotoLayer=L.GridLayer.extend({createTile(c){const t=document.createElement('canvas');t.width=t.height=256;paint(t.getContext('2d'),this.options.f,c.z,c.x,c.y,256);return t}});
+const url=(f,z,x,y)=>f.src==='g'?arc(f,z,x,y):f.src==='l'?`${LINZ}${f.id}/WebMercatorQuad/${z}/${x}/${y}.webp?api=${encodeURIComponent(key)}`:f.tpl.replace('{level}',z).replace('{row}',y).replace('{col}',x);
+const grab=(u,ms=20000)=>fetch(u,{signal:AbortSignal.timeout(ms)});
+async function pool(list,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<list.length)await fn(list[i++])}))}
+
+/* ---------- finding images ---------- */
+// A survey's box can include gaps, so read the actual pixel at the site.
+async function covers(f){
+  const z=Math.min(17,native(f)),p=frac(place.lat,place.lng,z),r=await grab(url(f,z,Math.floor(p.x),Math.floor(p.y)));
+  if(r.status===400||r.status===401||r.status===403)throw new Error('key');
+  if(r.status===404||r.status===204)return false;
+  if(!r.ok)throw new Error('http '+r.status);
+  const b=await r.blob();if(!b.size)return false;
+  const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+  if(!g.getImageData(Math.floor((p.x%1)*im.width),Math.floor((p.y%1)*im.height),1,1).data[3])return false;
+  if(f.src!=='g')return true; // some council servers fill gaps with one flat colour
+  const d=g.getImageData(0,0,im.width,im.height).data;for(let i=4;i<d.length;i+=4)if(Math.abs(d[i]-d[0])>3||Math.abs(d[i+1]-d[1])>3)return true;return false;
+}
+async function findLinz(id){
+  if(!key)return;
+  const list=SURVEYS.filter(s=>(useSat||s[4]<5)&&inBox(s[5],place.lat,place.lng)).map(s=>({src:'l',id:s[0],title:s[1],from:s[2],to:s[3],gsd:s[4],kind:s[6],by:s[7],approx:s[8]}));
+  let failed=0,bad=0,done=0;
+  await pool(list,8,async f=>{if(id!==run||bad>2)return;
+    try{if(await covers(f)&&id===run)add(f)}catch(e){e.message==='key'?bad++:failed++}
+    if(id===run)$('status').textContent=`Checking surveys ${++done}/${list.length}`});
+  if(bad)problems.push('LINZ refused the key. Get a fresh one in Settings');
+  else if(failed)problems.push(`${failed} LINZ survey${failed>1?'s':''} could not be checked. Search again to retry`);
+}
+function extras(){return extra.split('\n').map(l=>l.trim().match(/^(\d{4})(?:\s*-\s*(\d{4}))?\s+(https:\/\/\S+?\/(?:MapServer|ImageServer))\b/i)).filter(Boolean).map(m=>[decodeURIComponent(m[3].split('/').slice(-2)[0]).replace(/_/g,' '),m[1]+'-01-01',(m[2]||m[1])+'-12-31',m[3]])}
+async function findCouncil(id){
+  const list=[...(inBox(COUNCIL_BOX,place.lat,place.lng)?COUNCIL:[]),...(inBox(AK_BOX,place.lat,place.lng)?GEOMAPS:[]),...extras()].map(c=>({src:'g',id:c[3],title:c[0],from:c[1],to:c[2],svc:c[3],kind:'g',max:20,by:new URL(c[3]).hostname,approx:1}));let failed=0;
+  await pool(list,4,async f=>{if(id!==run)return;try{if(await covers(f)&&id===run)add(f)}catch{failed++}});
+  if(failed)problems.push(`${failed} council layer${failed>1?'s':''} could not be checked`);
+}
+let releases=null;
+async function findEsri(id){
+  if(!useEsri)return;
+  try{
+    if(!releases){const r=await grab('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json');if(!r.ok)throw 0;const c=await r.json();
+      releases=Object.keys(c).filter(k=>!isNaN(k)).map(k=>({n:+k,rel:(c[k].itemTitle.match(/\d{4}-\d\d-\d\d/)||[''])[0],tpl:c[k].itemURL,meta:c[k].metadataLayerUrl})).filter(r=>r.rel).sort((a,b)=>b.rel<a.rel?-1:1)}
+    const z=17,p=frac(place.lat,place.lng,z),x=Math.floor(p.x),y=Math.floor(p.y),hit=[];
+    for(let i=0;i<releases.length;){ // each answer names the release in which this tile last changed
+      if(id!==run)return;
+      const t=await(await grab(`${WB}/tilemap/${releases[i].n}/${z}/${y}/${x}`)).json();
+      if(!t.data||!t.data[0])break;
+      const n=t.select&&t.select[0]?+t.select[0]:releases[i].n,j=releases.findIndex(r=>r.n===n);
+      if(j<0)break;hit.push({...releases[j],size:t.size&&t.size[0]});i=Math.max(j,i)+1;
+    }
+    const got=[];
+    await pool(hit,6,async h=>{
+      let a={};try{const q=new URLSearchParams({f:'json',where:'1=1',outFields:'SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES',geometry:JSON.stringify({spatialReference:{wkid:4326},x:place.lng,y:place.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects'});
+        const m=await(await grab(`${h.meta}/${23-z}/query?${q}`)).json();a=m.features?.[0]?.attributes||{}}catch{}
+      const d=a.SRC_DATE2?new Date(a.SRC_DATE2).toISOString().slice(0,10):null;
+      got.push({src:'e',id:'e'+h.n,title:"Esri World Imagery Wayback, release "+h.rel,from:d||h.rel,to:d||h.rel,gsd:a.SAMP_RES||.5,kind:'e',by:[a.NICE_DESC,a.SRC_DESC].filter(Boolean).join(', ')||'Esri',undated:!d,tpl:h.tpl,max:19,rel:h.rel,size:h.size})});
+    if(id!==run)return;
+    got.sort((a,b)=>a.rel<b.rel?-1:1);const seen=new Set();
+    for(const f of got){const k=f.undated?'s'+f.size:f.from+f.by;if(!seen.has(k)){seen.add(k);add(f)}}
+  }catch(e){problems.push('The Esri archive could not be reached')}
+}
+async function open(p){
+  if(pm)endAlign();
+  const id=++run;stop();place=p;frames=[];cur=other=null;problems=[];comparing=false;$('cmp').setAttribute('aria-pressed',false);
+  outline=store.get('o'+p.lat.toFixed(5)+p.lng.toFixed(5),[]);setDraw(false);
+  for(const k of['A','B']){if(layers[k])map.removeLayer(layers[k]);layers[k]=null}
+  $('welcome').hidden=true;$('results').hidden=true;document.querySelector('footer').hidden=false;$('q').value=p.name;
+  if(pin)pin.remove();pin=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),draggable:true,keyboard:false,title:'Drag to move the site'}).addTo(map);
+  pin.on('dragend',()=>{const q=pin.getLatLng();open({lat:q.lat,lng:q.lng,name:q.lat.toFixed(5)+', '+q.lng.toFixed(5)})});
+  map.invalidateSize();map.setView([p.lat,p.lng],18,{animate:false});
+  try{history.replaceState(null,'','#'+p.lat.toFixed(6)+','+p.lng.toFixed(6))}catch{}
+  say('');drawShape();strip();show();$('status').textContent='Searching';
+  await Promise.all([findLinz(id),findEsri(id),findCouncil(id),findPhotos(id)]);if(id!==run)return;
+  $('status').textContent=`${frames.length} image${frames.length===1?'':'s'}`;
+  if(!key)problems.unshift('Add a free LINZ key in Settings to see the aerial surveys');
+  if(!frames.length){strip('No images found at this point.')}
+  if(problems.length)say(problems.join('. ')+'.');
+}
+function add(f){frames.push(f);frames.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);if(!add.touched||!cur)cur=frames[frames.length-1];
+  clearTimeout(add.t);add.t=setTimeout(()=>{strip();show()},120)}
+
+/* ---------- map ---------- */
+function put(k,f){
+  const old=layers[k];if(old&&old.f===f)return;
+  if(!f){if(old)map.removeLayer(old);layers[k]=null;return}
+  const T=L.GridLayer.extend?L.TileLayer.extend({getTileUrl(c){return url(f,c.z,c.x,c.y)}}):0;
+  const t=f.src==='p'?new PhotoLayer({f,pane:k.toLowerCase(),maxZoom:22,attribution:'Sourced from <a href="https://retrolens.co.nz/">retrolens.nz</a> and licensed by LINZ CC BY 3.0'}):new T('',{pane:k.toLowerCase(),maxZoom:22,maxNativeZoom:native(f),attribution:f.src==='l'?'<a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">LINZ CC BY 4.0 \u00a9 Imagery Basemap contributors</a>':f.src==='g'?(f.svc.startsWith(EC)?'Environment Canterbury, Royal New Zealand Air Force and others, CC BY':f.svc.startsWith(AC)?'Auckland Council GeoMaps':'Imagery: '+new URL(f.svc).hostname):'Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
+  t.f=f;layers[k]=t;t.addTo(map);
+  // leave the old image up until the new one has drawn, so changes are easy to see
+  if(old){let gone=0;const kill=()=>{if(!gone++)map.removeLayer(old)};t.once('load',()=>setTimeout(kill,60));setTimeout(kill,4000);t.on('remove',kill)}
+  clip();
+}
+function clip(){const b=layers.B;$('divider').hidden=!(comparing&&b);if(!comparing||!b)return;
+  const s=map.getSize(),x=s.x*split,p=map.containerPointToLayerPoint([x,0]),q=map.containerPointToLayerPoint(s);
+  map.getPane('b').style.clip=`rect(${p.y}px,${q.x}px,${q.y}px,${p.x}px)`;$('divider').style.left=x+'px';$('divider').setAttribute('aria-valuenow',Math.round(split*100))}
+map.on('move zoomend resize viewreset',clip);
+function tag(e,f){e.hidden=!f;if(f)e.replaceChildren(label(f),el('small',f.src==='e'?(f.undated?'Esri, release date only':'Esri satellite archive'):f.title))}
+function show(){
+  put('A',cur);put('B',comparing?other:null);if(!comparing)map.getPane('b').style.clip='';
+  tag($('tagA'),cur);tag($('tagB'),comparing?other:null);clip();
+  for(const b of $('strip').querySelectorAll('button')){const on=b.f===cur;b.classList.toggle('on',on);b.classList.toggle('b',comparing&&b.f===other);b.setAttribute('aria-pressed',on);
+    if(on)$('strip').scrollTo({left:b.offsetLeft-$('strip').clientWidth/2+52,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  for(const t of $('axis').querySelectorAll('i'))t.classList.toggle('on',t.f===cur);
+  const i=frames.indexOf(cur);$('prev').disabled=i<=0;$('next').disabled=i<0||i>=frames.length-1;
+  for(const k of['play','cmp'])$(k).disabled=frames.length<2;$('info').disabled=!cur;
+}
+function pick(f){add.touched=true;cur=f;if(comparing&&other===f)other=frames.find(x=>x!==f);show()}
+const step=n=>{const f=frames[frames.indexOf(cur)+n];if(f)pick(f)};
+
+/* ---------- timeline ---------- */
+const mid=f=>(day(f.from)*1+day(f.to)*1)/2;let span=[0,1];
+function strip(text){
+  const s=$('strip');
+  if(!frames.length){s.replaceChildren(el('p',text||'Looking for images of this place'));$('axis').replaceChildren();return}
+  const had=new Map([...s.querySelectorAll('button')].map(b=>[b.f,b]));
+  s.replaceChildren(...frames.map(f=>{let b=had.get(f);if(!b){b=el('button');b.f=f;const c=document.createElement('canvas');c.width=208;c.height=124;b.append(c,el('b',years(f)),el('small',f.src==='e'?'Esri':f.src==='g'?(f.svc.startsWith(AC)?'GeoMaps':'Council'):f.src==='p'?'Retrolens':f.gsd+' m'));b.title=f.title;b.onclick=()=>{stop();pick(f)};thumb(f,c)}return b}));
+  const lo=new Date(mid(frames[0])).getFullYear(),hi=new Date(mid(frames[frames.length-1])).getFullYear()+1;span=[+new Date(lo,0),+new Date(hi,0)];
+  const pc=t=>(t-span[0])/(span[1]-span[0])*100+'%',a=$('axis'),n=hi-lo,every=n>30?10:n>12?5:n>5?2:1;a.replaceChildren();
+  for(let y=Math.ceil(lo/every)*every;y<=hi;y+=every){const e=el('span',y);e.style.left=pc(+new Date(y,0));a.append(e)}
+  for(const f of frames){const e=el('i',null,f.src==='e'?'e':'');e.f=f;e.style.left=pc(mid(f));a.append(e)}
+}
+async function thumb(f,c){ // four tiles around the site, cropped with it in the centre
+  if(f.src==='p'){const g=c.getContext('2d'),p=frac(place.lat,place.lng,17);paint(g,f,17,p.x,p.y,150,c.width/2,c.height/2);ring(g,c);return}
+  const z=Math.min(17,native(f)),p=frac(place.lat,place.lng,z),x0=Math.round(p.x)-1,y0=Math.round(p.y)-1,g=c.getContext('2d'),S=150;
+  for(const[i,j]of[[0,0],[1,0],[0,1],[1,1]])try{const r=await grab(url(f,z,x0+i,y0+j));if(!r.ok)continue;const b=await r.blob();if(b.size)g.drawImage(await createImageBitmap(b),c.width/2+(x0+i-p.x)*S,c.height/2+(y0+j-p.y)*S,S+.5,S+.5)}catch{}
+  ring(g,c);
+}
+function ring(g,c){g.strokeStyle='#d3222a';g.lineWidth=4;g.beginPath();g.arc(c.width/2,c.height/2,10,0,7);g.stroke()}
+const scrub=e=>{const r=$('axis').getBoundingClientRect(),t=span[0]+(e.clientX-r.left)/r.width*(span[1]-span[0]);if(frames.length){const f=frames.reduce((a,b)=>Math.abs(mid(b)-t)<Math.abs(mid(a)-t)?b:a);if(f!==cur)pick(f)}};
+$('axis').onpointerdown=e=>{stop();$('axis').setPointerCapture(e.pointerId);scrub(e)};$('axis').onpointermove=e=>{if(e.buttons)scrub(e)};
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+$('play').onclick=()=>{if(timer)return stop();if(frames.indexOf(cur)===frames.length-1)pick(frames[0]);$('play').textContent='Pause';timer=setInterval(()=>{if(frames.indexOf(cur)>=frames.length-1)return stop();step(1)},1800)};
+$('prev').onclick=()=>{stop();step(-1)};$('next').onclick=()=>{stop();step(1)};
+$('home').onclick=()=>map.setView([place.lat,place.lng],18);
+
+/* ---------- compare ---------- */
+$('cmp').onclick=()=>{stop();comparing=!comparing;$('cmp').setAttribute('aria-pressed',comparing);
+  if(comparing){other=frames[frames.length-1];if(cur===other)cur=frames[0];add.touched=true;say('Left: the image you pick below. Right: the newest image. Drag the divider.',5000)}show()};
+$('divider').onpointerdown=e=>{e.preventDefault();$('divider').setPointerCapture(e.pointerId)};
+const setSplit=v=>{split=Math.min(.97,Math.max(.03,v));clip()};
+$('divider').onpointermove=e=>{if(e.buttons){const r=$('stage').getBoundingClientRect();setSplit((e.clientX-r.left)/r.width)}};
+$('divider').onkeydown=e=>{const d={ArrowLeft:-.03,ArrowRight:.03}[e.key];if(d){e.stopPropagation();e.preventDefault();setSplit(split+d)}};
+
+/* ---------- outline ---------- */
+function drawShape(){shape.clearLayers();if(outline.length)(drawing?L.polyline:L.polygon)(outline,{color:'#e0202a',weight:3,fill:false,interactive:false}).addTo(shape);if(drawing)for(const p of outline)L.circleMarker(p,{radius:5,color:'#e0202a',fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(shape)}
+function setDraw(v){drawing=v;$('draw').setAttribute('aria-pressed',v);$('draw').textContent=v?'Finish':'Outline';map.getContainer().style.cursor=v?'crosshair':''}
+$('draw').onclick=()=>{if(!drawing){outline=[];setDraw(true);say('Tap each corner of the site, then Finish. Finish with no corners to remove the outline.')}else{setDraw(false);say('');if(outline.length<3)outline=[];store.set('o'+place.lat.toFixed(5)+place.lng.toFixed(5),outline)}drawShape()};
+map.on('click',e=>{if(drawing){outline.push([e.latlng.lat,e.latlng.lng]);drawShape()}});
+
+/* ---------- search ---------- */
+async function lookup(q){
+  const c=q.match(/^\s*(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\s*$/);
+  if(c&&Math.abs(c[1])<=85&&Math.abs(c[2])<=180)return[{lat:+c[1],lng:+c[2],name:q.trim()}];
+  const e=encodeURIComponent,tries=[
+    async()=>(await(await grab(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=nz&limit=6&q=${e(q)}`,9000)).json()).map(r=>({lat:+r.lat,lng:+r.lon,name:r.display_name})),
+    async()=>(await(await grab(`https://photon.komoot.io/api/?limit=6&bbox=166,-47.6,179,-34&q=${e(q)}`,9000)).json()).features.map(f=>({lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],name:[[f.properties.housenumber,f.properties.street||f.properties.name].filter(Boolean).join(' '),f.properties.district,f.properties.city].filter(Boolean).join(', ')}))];
+  let ok=0;for(const t of tries)try{const r=await t();ok++;if(r.length)return r}catch{}
+  if(!ok)throw new Error('offline');return[];
+}
+$('search').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim(),box=$('results');if(!q)return;box.hidden=false;box.replaceChildren(el('p','Searching'));
+  try{const r=await lookup(q);if(r.length===1){$('q').blur();add.touched=false;return open(r[0])}
+    box.replaceChildren(...(r.length?r.map(p=>{const b=el('button',p.name);b.onclick=()=>{add.touched=false;open(p)};return b}):[el('p','No match. Try street, suburb and town, or paste coordinates.')]))}
+  catch{box.replaceChildren(el('p','Address search could not be reached. Check your connection, or paste coordinates such as -41.15839, 174.81938.'))}};
+document.addEventListener('click',e=>{const a=e.target.closest('.leaflet-control-attribution a');if(a){a.target='_blank';a.rel='noopener'}},true);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('header'))$('results').hidden=true});
+$('eg').onclick=()=>open({lat:-41.15839,lng:174.81938,name:'20 Broken Hill Road, Porirua'});
+
+/* ---------- Retrolens ---------- */
+let mem=[];const idb=new Promise(ok=>{try{const r=indexedDB.open('stnz',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
+async function db(mode,fn){const d=await idb;if(!d)throw new Error('no storage');return new Promise((ok,no)=>{const t=d.transaction('photos',mode),r=fn(t.objectStore('photos'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
+const bmps=new Map();
+async function bitmap(blob){const b=await createImageBitmap(blob),k=Math.min(1,8192/Math.max(b.width,b.height));if(k===1)return b;const r=await createImageBitmap(b,{resizeWidth:Math.round(b.width*k),resizeHeight:Math.round(b.height*k),resizeQuality:'high'});b.close();return r}
+async function findPhotos(id){
+  let all=mem;try{const d=await db('readonly',s=>s.getAll());all=[...d,...mem.filter(m=>!d.some(x=>x.id===m.id))]}catch{}
+  const p=frac(place.lat,place.lng,0);
+  for(const r of all){const q=inv(r.m,p.x,p.y);if(q.x<0||q.y<0||q.x>r.w||q.y>r.h)continue;
+    try{if(!bmps.has(r.id))bmps.set(r.id,await bitmap(r.blob))}catch{problems.push('A saved photo could not be opened');continue}
+    if(id!==run)return;add(photoFrame(r))}
+}
+const photoFrame=r=>({src:'p',id:r.id,rec:r,bmp:bmps.get(r.id),m:r.m,title:r.title,from:r.from,to:r.to,gsd:+(Math.hypot(r.m[0],r.m[1])*40075016*Math.cos(place.lat*Math.PI/180)).toFixed(2),by:'Crown Aerial Film Library',kind:'p',approx:r.from!==r.to});
+function nztm(lat,lng){ // LINZ transverse Mercator, good to millimetres
+  const a=6378137,f=1/298.257222101,e2=f*(2-f),R=Math.PI/180,p=lat*R,o=(lng-173)*R,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p),e4=e2*e2,e6=e4*e2,
+  M=a*((1-e2/4-3*e4/64-5*e6/256)*p-3/8*(e2+e4/4+15*e6/128)*Math.sin(2*p)+15/256*(e4+3*e6/4)*Math.sin(4*p)-35*e6/3072*Math.sin(6*p)),
+  n=a/Math.sqrt(1-e2*s*s),T=t*t,C=e2/(1-e2)*c*c,A=o*c;
+  return{e:1600000+.9996*n*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C)*A**5/120),n:1e7+.9996*(M+n*t*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T)*A**6/720))}}
+let foot=null;
+async function surveysHere(){
+  if(!foot){const b=Uint8Array.from(atob(FOOT),c=>c.charCodeAt(0));foot=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}
+  const q=nztm(place.lat,place.lng),cx=Math.floor((q.e-1e6)/1000),cy=Math.floor((625e4-q.n)/1000),b=foot.b[Math.floor(cx/32)+'_'+Math.floor(cy/32)];if(!b)return[];
+  let k=(cy%32)*32+cx%32,v=0;for(let i=0;i<b[1].length;i+=2){if(k<b[1][i+1]){v=b[1][i];break}k-=b[1][i+1]}
+  if(!v)return[];let s=0;return b[0][v-1].map(d=>{s+=d;const[n,y,c]=foot.s[s];return{sn:n,year:y,scale:c}});
+}
+async function framesHere(){ // every photo whose footprint covers the site, best-centred one per survey
+  const q=new URLSearchParams({key:lds,layer:'51002',x:place.lng,y:place.lat,max_results:100,radius:1,geometry:true,with_field_names:true});
+  const r=await grab('https://data.linz.govt.nz/services/query/v1/vector.json?'+q);if(!r.ok)throw new Error(r.status);
+  const l=(await r.json()).vectorQuery?.layers?.['51002'],by=new Map();if(!l||!l.features)throw new Error('shape');
+  for(const f of l.features){const p=Object.fromEntries(Object.entries(f.properties||{}).map(([k,v])=>[k.toLowerCase(),v]));let g=f.geometry&&f.geometry.coordinates;if(!p.survey)continue;
+    while(g&&Array.isArray(g[0][0]))g=g[0];const c=g?g.reduce((a,x)=>[a[0]+x[0]/g.length,a[1]+x[1]/g.length],[0,0]):[0,0],d=Math.hypot((c[0]-place.lng)*.75,c[1]-place.lat);
+    const sn=/^sn/i.test(p.survey)?String(p.survey).toUpperCase():'SN'+p.survey,o={sn,d,run:p.run,photo:p.photo_no??p.photo,date:/^\d{4}-\d\d-\d\d/.test(p.date||'')?p.date.slice(0,10):null,scale:p.scale},w=by.get(sn);
+    if(!w||d<w.d)by.set(sn,{...o,n:(w?w.n:0)+1});else w.n++}
+  return{by,full:l.features.length>=100};
+}
+const num=t=>(t.match(/SNC?\s?(\d+)/i)||[])[1];
+let want=null;
+async function openRetro(){
+  $('rList').replaceChildren();$('rMsg').textContent='Looking up surveys';$('retroD').showModal();const at=place;
+  let list=[],note='';
+  try{list=await surveysHere()}catch{note='The built-in survey list could not be opened in this browser. '}
+  if(lds)try{const r=await framesHere();for(const[k,v]of r.by){const e=list.find(x=>x.sn===k);e?Object.assign(e,v):list.push({...v,year:v.date?+v.date.slice(0,4):null})}if(r.full)note+='More than 100 photos cover this site, so some photo numbers may be missing. '}catch{note+='Photo numbers could not be looked up. Check the LINZ Data Service key in Settings. '}
+  if(at!==place)return;list.sort((a,b)=>(a.date||a.year+'')<(b.date||b.year+'')?-1:1);
+  $('rMsg').textContent=note+(list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
+  $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>f.src!=='e'&&num(f.title)===num(s.sn));
+    const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
+    d.append(el('b',s.year||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.n>1?` (best of ${s.n})`:''}`));
+    if(have)d.append(el('em','On timeline'));else{const b=el('button','Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>choose({title:ref,date:s.date||(s.year?''+s.year:'')});d.append(b)}return d}));
+}
+function choose(w){want=w;$('file').value='';$('file').click()}
+$('retro').onclick=()=>{stop();openRetro()};$('rX').onclick=()=>$('retroD').close();$('rAny').onclick=()=>choose({title:'',date:''});
+let job=null;
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;$('retroD').close();
+  try{const bmp=await bitmap(f);job={blob:f,bmp,id:'p'+Date.now(),pairs:[]};$('nT').value=want.title;$('nD').value=want.date;$('nE').textContent='';$('newD').showModal()}
+  catch{say('That file could not be opened as an image. Use JPG or PNG. Convert TIFF or PDF files first.',8000)}};
+$('nX').onclick=()=>{$('newD').close();job=null};
+$('nOk').onclick=()=>{const t=$('nT').value.trim()||'Aerial photo',v=$('nD').value.trim(),y=/^\d{4}$/.test(v),ok=y||(/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(day(v))&&day(v).getDate()===+v.slice(8));
+  if(!ok){$('nE').textContent='Enter a year, or a date as year-month-day.';return}
+  Object.assign(job,{title:/retrolens/i.test(t)?t:'Retrolens '+t,from:y?v+'-01-01':v,to:y?v+'-12-31':v});$('newD').close();startAlign()};
+
+/* Matching points: least-squares shift, turn and scale; with four or more, a full affine fit */
+function solve(n,rows){const A=Array.from({length:n},()=>Array(n+1).fill(0));for(const[r,v]of rows)for(let i=0;i<n;i++){for(let j=0;j<n;j++)A[i][j]+=r[i]*r[j];A[i][n]+=r[i]*v}
+  for(let i=0;i<n;i++){let p=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[p][i]))p=k;if(Math.abs(A[p][i])<1e-12)return null;[A[i],A[p]]=[A[p],A[i]];for(let k=0;k<n;k++)if(k!==i){const q=A[k][i]/A[i][i];for(let j=i;j<=n;j++)A[k][j]-=q*A[i][j]}}
+  return A.map((r,i)=>r[n]/r[i])}
+function fit(P,w,h){ // P: [{x,y,X,Y}]; work in centred units so the sums stay well behaved
+  const o=P[0],S=Math.max(w,h),U=Math.max(...P.map(p=>Math.hypot(p.X-o.X,p.Y-o.Y)));if(!U)return null;
+  const Q=P.map(p=>({x:(p.x-o.x)/S,y:(p.y-o.y)/S,X:(p.X-o.X)/U,Y:(p.Y-o.Y)/U}));let m;
+  if(P.length<4){const r=solve(4,Q.flatMap(q=>[[[q.x,-q.y,1,0],q.X],[[q.y,q.x,0,1],q.Y]]));if(!r)return null;m=[r[0],r[1],-r[1],r[0],r[2],r[3]]}
+  else{const a=solve(3,Q.map(q=>[[q.x,q.y,1],q.X])),b=solve(3,Q.map(q=>[[q.x,q.y,1],q.Y]));if(!a||!b)return null;m=[a[0],b[0],a[1],b[1],a[2],b[2]]}
+  const k=U/S,M=[m[0]*k,m[1]*k,m[2]*k,m[3]*k,0,0];M[4]=m[4]*U+o.X-M[0]*o.x-M[2]*o.y;M[5]=m[5]*U+o.Y-M[1]*o.x-M[3]*o.y;
+  return M[0]*M[3]-M[1]*M[2]>0&&M.every(isFinite)?M:null}
+let pm=null,marks=[];
+function startAlign(){
+  stop();comparing=false;$('cmp').setAttribute('aria-pressed',false);if(drawing){setDraw(false);drawShape()}
+  if(!frames.some(f=>f.id!==job.id)){say('Alignment needs at least one image on the timeline to match against.',6000);job=null;return}
+  if(!cur||cur.id===job.id)cur=frames.find(f=>f.id!==job.id);else if(!job.re)cur=frames.filter(f=>f.src!=='e').find(f=>f.from>=job.from)||cur;
+  $('stage').classList.add('aligning');document.body.classList.add('aligning');$('photo').hidden=$('align').hidden=false;map.invalidateSize();map.setView([place.lat,place.lng],16,{animate:false});show();say('');
+  const w=job.bmp.width,h=job.bmp.height,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(job.bmp,0,0);
+  pm=L.map('photo',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false});job.url=URL.createObjectURL(job.blob);
+  const B=[[-h,0],[0,w]];L.imageOverlay(job.url,B).addTo(pm);pm.fitBounds(B);
+  pm.on('click',e=>{const x=e.latlng.lng,y=-e.latlng.lat;if(x<0||y<0||x>w||y>h)return;const l=job.pairs[job.pairs.length-1];if(l&&l.X===undefined)Object.assign(l,{x,y});else job.pairs.push({x,y});drawPairs()});
+  drawPairs();
+}
+map.on('click',e=>{if(!pm)return;const l=job.pairs[job.pairs.length-1];if(!l||l.X!==undefined){say('Tap the feature on the photo first.',2500);return}const p=frac(e.latlng.lat,e.latlng.lng,0);l.X=p.x;l.Y=p.y;drawPairs()});
+function drawPairs(){
+  marks.forEach(m=>m.remove());marks=[];const ic=i=>L.divIcon({className:'',html:`<div class="num">${i+1}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+  job.pairs.forEach((p,i)=>{marks.push(L.marker([-p.y,p.x],{icon:ic(i),interactive:false}).addTo(pm));if(p.X!==undefined){const lat=Math.atan(Math.sinh(Math.PI*(1-2*p.Y)))*180/Math.PI;marks.push(L.marker([lat,p.X*360-180],{icon:ic(i),interactive:false}).addTo(map))}});
+  const P=job.pairs.filter(p=>p.X!==undefined),n=P.length,open=n<job.pairs.length;job.fit=n>1?fit(P,job.bmp.width,job.bmp.height):null;let t;
+  if(job.fit&&n>2){const g=40075016*Math.cos(place.lat*Math.PI/180),e=Math.sqrt(P.reduce((a,p)=>{const q=fwd(job.fit,p.x,p.y);return a+((q.x-p.X)**2+(q.y-p.Y)**2)*g*g},0)/n);job.err=e;t=`Points agree to about ${e<1?'1':Math.round(e)} m. `}else{job.err=null;t=''}
+  $('aMsg').textContent=open?`${t}Now tap the same feature on the map (point ${n+1}).`:n===0?'Tap something you can recognise on the photo, such as a road corner near the site.':n===1?'Tap a second feature on the photo, well away from the first.':!job.fit?'Those points do not fit together. Undo and try again.':n<4?t+(n===2?'You can place it now. ':'')+'More points make it more accurate; aim for five around the site.':t+'Place it, or keep adding points.';
+  $('aOk').disabled=!job.fit;$('aUndo').disabled=!job.pairs.length;
+}
+function endAlign(){if(pm){marks.forEach(m=>m.remove());marks=[];pm.remove();pm=null;URL.revokeObjectURL(job.url)}$('stage').classList.remove('aligning');document.body.classList.remove('aligning');$('photo').hidden=$('align').hidden=true;map.invalidateSize();map.setView([place.lat,place.lng],18,{animate:false});job=null}
+$('aUndo').onclick=()=>{const l=job.pairs[job.pairs.length-1];if(l&&l.X!==undefined){delete l.X;delete l.Y}else job.pairs.pop();drawPairs()};
+$('aX').onclick=()=>{endAlign();show()};
+$('aOk').onclick=async()=>{const j=job,r={id:j.id,blob:j.blob,title:j.title,from:j.from,to:j.to,m:j.fit,w:j.bmp.width,h:j.bmp.height,pairs:j.pairs.filter(p=>p.X!==undefined),err:j.err};
+  const p=frac(place.lat,place.lng,0),q=inv(r.m,p.x,p.y),inside=q.x>=0&&q.y>=0&&q.x<=r.w&&q.y<=r.h;
+  bmps.set(r.id,j.bmp);mem=mem.filter(x=>x.id!==r.id).concat(r);endAlign();let kept=true;try{await db('readwrite',s=>s.put(r))}catch{kept=false}
+  frames=frames.filter(f=>f.id!==r.id);if(inside){const f=photoFrame(r);add(f);add.touched=true;cur=f}else if(!frames.includes(cur))cur=frames[0]||null;
+  strip();show();$('status').textContent=`${frames.length} images`;
+  say((inside?'Photo placed.':'Photo saved, but it does not cover this site, so check the matching points.')+(kept?'':' This browser would not save it, so it will be gone when you close the page.'),7000)};
+$('fixP').onclick=()=>{const r=cur.rec;$('detail').close();job={id:r.id,blob:r.blob,bmp:cur.bmp,title:r.title,from:r.from,to:r.to,pairs:r.pairs.map(p=>({...p})),re:true};startAlign()};
+$('delP').onclick=async()=>{const id=cur.id;$('detail').close();mem=mem.filter(x=>x.id!==id);try{await db('readwrite',s=>s.delete(id))}catch{}bmps.delete(id);frames=frames.filter(f=>f.id!==id);cur=frames[0]||null;strip();show();$('status').textContent=`${frames.length} images`;say('Photo removed.',3000)};
+
+/* ---------- dialogs ---------- */
+const settings=()=>{$('key').value=key;$('useEsri').checked=useEsri;$('useSat').checked=useSat;$('extra').value=extra;$('lds').value=lds;$('settings').showModal()};
+$('setBtn').onclick=$('wkey').onclick=settings;$('setX').onclick=()=>$('settings').close();
+$('setOk').onclick=()=>{const v=$('key').value.trim(),m=v.match(/[?&]api=([^&\s]+)/);key=m?decodeURIComponent(m[1]):v;useEsri=$('useEsri').checked;useSat=$('useSat').checked;lds=$('lds').value.trim();store.set('lds',lds);extra=$('extra').value.trim();store.set('extra',extra);if(!key)key=BUILT_IN_KEY;store.set('key',key===BUILT_IN_KEY?'':key);store.set('esri',useEsri);store.set('sat',useSat);$('settings').close();if(place)open(place)};
+$('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'?'Retrolens, licensed by LINZ CC BY 3.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
+  $('dL').replaceChildren(...rows.flatMap(([a,b])=>[el('dt',a),el('dd',b)]));$('fixP').hidden=$('delP').hidden=f.src!=='p';$('detail').showModal()};$('dX').onclick=()=>$('detail').close();
+document.addEventListener('keydown',e=>{if(e.target.closest('input,dialog')||!frames.length)return;if(e.key==='ArrowLeft'){e.preventDefault();stop();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();stop();step(1)}},true);
+const h=location.hash.match(/^#(-?[\d.]+),(-?[\d.]+)$/);if(h)open({lat:+h[1],lng:+h[2],name:h[1]+', '+h[2]});
+}
+</script></body></html>

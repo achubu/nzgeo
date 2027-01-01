@@ -1,0 +1,33 @@
+# nzgeo: Site timeline NZ
+
+Enter a New Zealand address and see every overhead image of it on one timeline.
+
+## Put it online
+
+1. **Settings > Pages > Source:** choose **GitHub Actions**.
+2. **Settings > Secrets and variables > Actions > New repository secret:** name `LINZ_BASEMAPS_KEY`, value the key from the menu at https://basemaps.linz.govt.nz/.
+3. **Actions > Publish site > Run workflow.**
+
+The published page contains the key, so anyone using the site can read it. Use LINZ's free Developer key for a public site: it does not expire and LINZ can restrict it to your address. Standard keys last 90 days; to replace one, update the secret and run the workflow again. Never commit a key to this repository.
+
+## Sources
+
+| Source | Years | How it loads |
+|---|---|---|
+| LINZ Basemaps | 1938 on | Automatic, needs the key |
+| Auckland Council GeoMaps | 1940s on | Automatic in Auckland |
+| Canterbury Maps | 1925 to 2019 | Automatic in Canterbury |
+| Esri World Imagery Wayback | 2014 on | Automatic |
+| Retrolens | 1936 to 2005 | The app lists the surveys; download a photo, add it, match points |
+
+Retrolens photos stay in the browser they were added in. Nothing is uploaded.
+
+## Build
+
+`python3 build.py` writes `index.html`. No packages are needed. Edit `src/app.html`, not the output.
+
+`tools/` rebuilds `data/surveys.json` from clones of `linz/imagery` and `linz/basemaps-config` in the working folder.
+
+## Credits
+
+Imagery: LINZ and contributors (CC BY 4.0), Retrolens (licensed by LINZ, CC BY 3.0), Environment Canterbury, Auckland Council, Esri. Check the council and Esri terms before commercial use. Film survey index: derived by UoA-eResearch/NZ_land_use (MIT) from LINZ layer 51002 (CC BY 4.0). Leaflet: BSD 2-Clause.
