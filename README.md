@@ -18,9 +18,9 @@ The published page contains the key, so anyone using the site can read it. Use L
 | Auckland Council GeoMaps | 1940s on | Automatic in Auckland |
 | Canterbury Maps | 1925 to 2019 | Automatic in Canterbury |
 | Esri World Imagery Wayback | 2014 on | Automatic |
-| Retrolens | 1936 to 2005 | The app lists the surveys; download a photo, add it, match points |
+| Retrolens | 1936 to 2005 | Loads by survey, run and photo number, or from a downloaded file; then match points |
 
-Retrolens photos stay in the browser they were added in. Nothing is uploaded.
+Retrolens placements stay in the browser they were made in. Nothing is uploaded.
 
 ## Build
 
@@ -30,4 +30,4 @@ Retrolens photos stay in the browser they were added in. Nothing is uploaded.
 
 ## Credits
 
-Imagery: LINZ and contributors (CC BY 4.0), Retrolens (licensed by LINZ, CC BY 3.0), Environment Canterbury, Auckland Council, Esri. Check the council and Esri terms before commercial use. Film survey index: derived by UoA-eResearch/NZ_land_use (MIT) from LINZ layer 51002 (CC BY 4.0). Leaflet: BSD 2-Clause.
+Imagery: LINZ and contributors (CC BY 4.0), Retrolens (licensed by LINZ, CC BY 4.0), Environment Canterbury, Auckland Council, Esri. Check the council and Esri terms before commercial use. Film survey index: derived by UoA-eResearch/NZ_land_use (MIT) from LINZ layer 51002 (CC BY 4.0). Leaflet: BSD 2-Clause.

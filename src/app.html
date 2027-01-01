@@ -49,7 +49,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{dis
 .aligning #photo{left:0;top:0;width:50%;bottom:64px}.aligning #map{left:50%;bottom:64px;inset-block-start:0;border-left:4px solid #fff}.aligning #tagA{left:calc(50% + 12px)}.aligning #bar>*:not(#prev):not(#next){display:none}.aligning header{pointer-events:none;opacity:.5}
 @media(max-width:640px){.aligning #photo{width:100%;height:calc(50% - 52px);bottom:auto}.aligning #map{left:0;top:calc(50% - 52px);bottom:104px;border-left:0;border-top:4px solid #fff}.aligning #tagA{left:10px;top:calc(50% - 42px);padding:3px 8px}.aligning #tagA small{display:none}}
 .num{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;border:2px solid #fff;font:700 13px/20px sans-serif;text-align:center}
-#rList{border-top:1px solid var(--line)}#rList div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}#rList b{flex:0 0 46px}#rList span{flex:1;font-size:15px}#rList em{font-style:normal;font-size:14px;color:var(--dim)}#rHow{padding-left:20px;margin:8px 0}#nE{color:var(--red);margin:8px 0 0}dialog small{color:var(--dim)}
+#rList{border-top:1px solid var(--line)}#rList div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}#rList b{flex:0 0 46px}#newD .row{flex-wrap:wrap}#rList span{flex:1;font-size:15px}#rList em{font-style:normal;font-size:14px;color:var(--dim)}#rHow{margin:8px 0}#nE{color:var(--red);margin:8px 0 0}dialog small{color:var(--dim)}
 a{color:#1b5f9e}[hidden]{display:none!important}
 .pin{width:18px;height:18px;border:3px solid var(--red);border-radius:50%;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
 .leaflet-control-attribution{font-size:11px}
@@ -76,8 +76,8 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 <label for="extra">Extra council layers, one per line</label><textarea id="extra" rows="3" spellcheck="false" placeholder="1959 https://.../MapServer"></textarea><small>Year or year range, then the ArcGIS MapServer or ImageServer address.</small>
 <div class="row"><button id="setX">Cancel</button><button id="setOk" class="go">Save</button></div></dialog>
 <dialog id="detail"><h2 id="dT"></h2><dl id="dL"></dl><div class="row"><button id="delP" hidden>Remove photo</button><button id="fixP" hidden>Re-align</button><button id="dX">Close</button></div></dialog>
-<dialog id="retroD"><h2>Retrolens photos here</h2><p id="rMsg" role="status"></p><ol id="rHow"><li>Open <a href="https://retrolens.co.nz/" target="_blank" rel="noopener">Retrolens</a> on a computer and go to this site.</li><li>Find a survey from the list and download the photo that covers the site.</li><li>Press Add beside that survey and choose the file.</li></ol><div id="rList"></div><div class="row"><button id="rAny">Add another photo</button><button id="rX">Close</button></div></dialog>
-<dialog id="newD"><h2>Photo details</h2><label for="nT">Survey, run and photo</label><input id="nT" type="text" placeholder="SN1407, run 3292, photo 33"><label for="nD">Date flown</label><input id="nD" type="text" inputmode="numeric" placeholder="1966-11-01, or just 1966"><p id="nE" role="alert"></p><div class="row"><button id="nX">Cancel</button><button id="nOk" class="go">Next: align</button></div></dialog>
+<dialog id="retroD"><h2>Retrolens photos here</h2><p id="rMsg" role="status"></p><p id="rHow"><b>Load</b> fetches the photo straight from <a href="https://retrolens.co.nz/" target="_blank" rel="noopener">Retrolens</a>. <b>Add</b> asks for its run and photo number first, which Retrolens shows when you pick a photo there.</p><div id="rList"></div><div class="row"><button id="rAny">Add another photo</button><button id="rX">Close</button></div></dialog>
+<dialog id="newD"><h2>Photo details</h2><label for="nT">Survey, run and photo</label><input id="nT" type="text" placeholder="SN1407, run 3292, photo 33"><label for="nD">Date flown</label><input id="nD" type="text" inputmode="numeric" placeholder="1966-11-01, or just 1966"><p id="nE" role="alert"></p><div class="row"><button id="nF">Choose a file</button><button id="nX">Cancel</button><button id="nOk" class="go">Next: align</button></div></dialog>
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
 <script>/*LEAFLET_JS*/</script>
 <script>
@@ -204,7 +204,7 @@ function put(k,f){
   const old=layers[k];if(old&&old.f===f)return;
   if(!f){if(old)map.removeLayer(old);layers[k]=null;return}
   const T=L.GridLayer.extend?L.TileLayer.extend({getTileUrl(c){return url(f,c.z,c.x,c.y)}}):0;
-  const t=f.src==='p'?new PhotoLayer({f,pane:k.toLowerCase(),maxZoom:22,attribution:'Sourced from <a href="https://retrolens.co.nz/">retrolens.nz</a> and licensed by LINZ CC BY 3.0'}):new T('',{pane:k.toLowerCase(),maxZoom:22,maxNativeZoom:native(f),attribution:f.src==='l'?'<a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">LINZ CC BY 4.0 \u00a9 Imagery Basemap contributors</a>':f.src==='g'?(f.svc.startsWith(EC)?'Environment Canterbury, Royal New Zealand Air Force and others, CC BY':f.svc.startsWith(AC)?'Auckland Council GeoMaps':'Imagery: '+new URL(f.svc).hostname):'Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
+  const t=f.src==='p'?new PhotoLayer({f,pane:k.toLowerCase(),maxZoom:22,attribution:'Sourced from <a href="https://retrolens.co.nz/">retrolens.nz</a> and licensed by LINZ CC BY 4.0'}):new T('',{pane:k.toLowerCase(),maxZoom:22,maxNativeZoom:native(f),attribution:f.src==='l'?'<a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">LINZ CC BY 4.0 \u00a9 Imagery Basemap contributors</a>':f.src==='g'?(f.svc.startsWith(EC)?'Environment Canterbury, Royal New Zealand Air Force and others, CC BY':f.svc.startsWith(AC)?'Auckland Council GeoMaps':'Imagery: '+new URL(f.svc).hostname):'Esri, Vantor, Earthstar Geographics, and the GIS User Community'});
   t.f=f;layers[k]=t;t.addTo(map);
   // leave the old image up until the new one has drawn, so changes are easy to see
   if(old){let gone=0;const kill=()=>{if(!gone++)map.removeLayer(old)};t.once('load',()=>setTimeout(kill,60));setTimeout(kill,4000);t.on('remove',kill)}
@@ -289,12 +289,22 @@ $('eg').onclick=()=>open({lat:-41.15839,lng:174.81938,name:'20 Broken Hill Road,
 let mem=[];const idb=new Promise(ok=>{try{const r=indexedDB.open('stnz',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
 async function db(mode,fn){const d=await idb;if(!d)throw new Error('no storage');return new Promise((ok,no)=>{const t=d.transaction('photos',mode),r=fn(t.objectStore('photos'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
 const bmps=new Map();
+/* Photo numbers already confirmed at a site, so they load without a LINZ Data Service key: [lat, lng, {survey:[run, photo, date]}] */
+const KNOWN=[[-41.15839,174.81938,{SN1407:['3292',33,'1966-11-01'],SN3185:['4227',6,'1969-09-28'],SN3672:['4734',22,'1974-01-21'],SN8370:['D',4,'1984-04-23'],SN9422:['V',3,'1995-04-03']}]];
+const refOf=t=>{const m=t.match(/SN\s*([0-9]+[a-z]*)\W+run\s*([\w-]+)\W+photo\s*([\w-]+)/i);return m&&{sn:m[1],run:m[2],photo:m[3]}};
+// Plain image loads, so this works whether or not the server allows cross-site reads
+const picture=u=>new Promise((ok,no)=>{const i=new Image(),t=setTimeout(()=>{i.src='';no(new Error('slow'))},90000);i.referrerPolicy='no-referrer-when-downgrade';i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);no(new Error('missing'))};i.src=u});
+async function fromRetrolens(r){
+  const small=Math.min(screen.width,screen.height)<700;
+  for(const size of small?['Med','High','Low']:['High','Med','Low'])try{const u=`https://files.interpret.co.nz/Retrolens/Imagery/SN${r.sn}/Crown_${r.sn}_${r.run}_${r.photo}/${size}.jpg`;return{url:u,bmp:await bitmap(await picture(u))}}catch{}
+  return null}
+const source=r=>r.blob?bitmap(r.blob):picture(r.remote).then(bitmap);
 async function bitmap(blob){const b=await createImageBitmap(blob),k=Math.min(1,8192/Math.max(b.width,b.height));if(k===1)return b;const r=await createImageBitmap(b,{resizeWidth:Math.round(b.width*k),resizeHeight:Math.round(b.height*k),resizeQuality:'high'});b.close();return r}
 async function findPhotos(id){
   let all=mem;try{const d=await db('readonly',s=>s.getAll());all=[...d,...mem.filter(m=>!d.some(x=>x.id===m.id))]}catch{}
   const p=frac(place.lat,place.lng,0);
   for(const r of all){const q=inv(r.m,p.x,p.y);if(q.x<0||q.y<0||q.x>r.w||q.y>r.h)continue;
-    try{if(!bmps.has(r.id))bmps.set(r.id,await bitmap(r.blob))}catch{problems.push('A saved photo could not be opened');continue}
+    try{if(!bmps.has(r.id))bmps.set(r.id,await source(r))}catch{problems.push('A saved Retrolens photo could not be loaded');continue}
     if(id!==run)return;add(photoFrame(r))}
 }
 const photoFrame=r=>({src:'p',id:r.id,rec:r,bmp:bmps.get(r.id),m:r.m,title:r.title,from:r.from,to:r.to,gsd:+(Math.hypot(r.m[0],r.m[1])*40075016*Math.cos(place.lat*Math.PI/180)).toFixed(2),by:'Crown Aerial Film Library',kind:'p',approx:r.from!==r.to});
@@ -321,28 +331,36 @@ async function framesHere(){ // every photo whose footprint covers the site, bes
   return{by,full:l.features.length>=100};
 }
 const num=t=>(t.match(/SNC?\s?(\d+)/i)||[])[1];
-let want=null;
+let want=null,job=null;
 async function openRetro(){
   $('rList').replaceChildren();$('rMsg').textContent='Looking up surveys';$('retroD').showModal();const at=place;
   let list=[],note='';
   try{list=await surveysHere()}catch{note='The built-in survey list could not be opened in this browser. '}
   if(lds)try{const r=await framesHere();for(const[k,v]of r.by){const e=list.find(x=>x.sn===k);e?Object.assign(e,v):list.push({...v,year:v.date?+v.date.slice(0,4):null})}if(r.full)note+='More than 100 photos cover this site, so some photo numbers may be missing. '}catch{note+='Photo numbers could not be looked up. Check the LINZ Data Service key in Settings. '}
+  for(const[a,o,k]of KNOWN)if(Math.hypot(a-at.lat,(o-at.lng)*.75)<.002)for(const e of list)if(k[e.sn]&&e.run==null)[e.run,e.photo,e.date]=k[e.sn];
   if(at!==place)return;list.sort((a,b)=>(a.date||a.year+'')<(b.date||b.year+'')?-1:1);
   $('rMsg').textContent=note+(list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
   $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>f.src!=='e'&&num(f.title)===num(s.sn));
     const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
     d.append(el('b',s.year||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.n>1?` (best of ${s.n})`:''}`));
-    if(have)d.append(el('em','On timeline'));else{const b=el('button','Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>choose({title:ref,date:s.date||(s.year?''+s.year:'')});d.append(b)}return d}));
+    if(have)d.append(el('em','On timeline'));else{const ready=s.run!=null&&s.photo!=null,b=el('button',ready?'Load':'Add');b.setAttribute('aria-label','Add photo from '+s.sn);b.onclick=()=>{const w={title:ready?ref:s.sn+', run , photo ',date:s.date||(s.year?''+s.year:'')};ready&&s.date?load(w):ask(w)};d.append(b)}return d}));
 }
 function choose(w){want=w;$('file').value='';$('file').click()}
-$('retro').onclick=()=>{stop();openRetro()};$('rX').onclick=()=>$('retroD').close();$('rAny').onclick=()=>choose({title:'',date:''});
-let job=null;
+$('retro').onclick=()=>{stop();openRetro()};$('rX').onclick=()=>$('retroD').close();$('rAny').onclick=()=>ask({title:'',date:''});
+function ask(w){want=w;job=null;$('retroD').close();$('nT').value=w.title;$('nD').value=w.date;$('nE').textContent='';$('nF').hidden=false;$('nOk').textContent='Load from Retrolens';$('newD').showModal()}
+async function load(w){
+  const r=refOf(w.title);$('retroD').close();if(!r)return ask(w);const at=place;say('Loading the photo from Retrolens. Large scans can take a minute.');
+  const g=await fromRetrolens(r);if(at!==place)return;
+  if(!g){ask(w);say('');$('nE').textContent='Retrolens did not return that photo. Check the numbers, or download it from Retrolens and choose the file.';return}
+  const y=/^\d{4}$/.test(w.date);job={remote:g.url,bmp:g.bmp,id:'p'+Date.now(),pairs:[],title:'Retrolens '+w.title,from:y?w.date+'-01-01':w.date,to:y?w.date+'-12-31':w.date};say('');startAlign()}
+$('nF').onclick=()=>{const w={title:$('nT').value.trim(),date:$('nD').value.trim()};$('newD').close();choose(w)};
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;$('retroD').close();
-  try{const bmp=await bitmap(f);job={blob:f,bmp,id:'p'+Date.now(),pairs:[]};$('nT').value=want.title;$('nD').value=want.date;$('nE').textContent='';$('newD').showModal()}
+  try{const bmp=await bitmap(f);job={blob:f,bmp,id:'p'+Date.now(),pairs:[]};$('nF').hidden=true;$('nOk').textContent='Next: align';$('nT').value=want.title;$('nD').value=want.date;$('nE').textContent='';$('newD').showModal()}
   catch{say('That file could not be opened as an image. Use JPG or PNG. Convert TIFF or PDF files first.',8000)}};
 $('nX').onclick=()=>{$('newD').close();job=null};
 $('nOk').onclick=()=>{const t=$('nT').value.trim()||'Aerial photo',v=$('nD').value.trim(),y=/^\d{4}$/.test(v),ok=y||(/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(day(v))&&day(v).getDate()===+v.slice(8));
   if(!ok){$('nE').textContent='Enter a year, or a date as year-month-day.';return}
+  if(!job){if(!refOf(t)){$('nE').textContent='Enter the survey, run and photo, such as SN1407, run 3292, photo 33.';return}$('newD').close();return load({title:t,date:v})}
   Object.assign(job,{title:/retrolens/i.test(t)?t:'Retrolens '+t,from:y?v+'-01-01':v,to:y?v+'-12-31':v});$('newD').close();startAlign()};
 
 /* Matching points: least-squares shift, turn and scale; with four or more, a full affine fit */
@@ -362,8 +380,8 @@ function startAlign(){
   if(!frames.some(f=>f.id!==job.id)){say('Alignment needs at least one image on the timeline to match against.',6000);job=null;return}
   if(!cur||cur.id===job.id)cur=frames.find(f=>f.id!==job.id);else if(!job.re)cur=frames.filter(f=>f.src!=='e').find(f=>f.from>=job.from)||cur;
   $('stage').classList.add('aligning');document.body.classList.add('aligning');$('photo').hidden=$('align').hidden=false;map.invalidateSize();map.setView([place.lat,place.lng],16,{animate:false});show();say('');
-  const w=job.bmp.width,h=job.bmp.height,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(job.bmp,0,0);
-  pm=L.map('photo',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false});job.url=URL.createObjectURL(job.blob);
+  const w=job.bmp.width,h=job.bmp.height;
+  pm=L.map('photo',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false});job.url=job.blob?URL.createObjectURL(job.blob):job.remote;
   const B=[[-h,0],[0,w]];L.imageOverlay(job.url,B).addTo(pm);pm.fitBounds(B);
   pm.on('click',e=>{const x=e.latlng.lng,y=-e.latlng.lat;if(x<0||y<0||x>w||y>h)return;const l=job.pairs[job.pairs.length-1];if(l&&l.X===undefined)Object.assign(l,{x,y});else job.pairs.push({x,y});drawPairs()});
   drawPairs();
@@ -377,23 +395,23 @@ function drawPairs(){
   $('aMsg').textContent=open?`${t}Now tap the same feature on the map (point ${n+1}).`:n===0?'Tap something you can recognise on the photo, such as a road corner near the site.':n===1?'Tap a second feature on the photo, well away from the first.':!job.fit?'Those points do not fit together. Undo and try again.':n<4?t+(n===2?'You can place it now. ':'')+'More points make it more accurate; aim for five around the site.':t+'Place it, or keep adding points.';
   $('aOk').disabled=!job.fit;$('aUndo').disabled=!job.pairs.length;
 }
-function endAlign(){if(pm){marks.forEach(m=>m.remove());marks=[];pm.remove();pm=null;URL.revokeObjectURL(job.url)}$('stage').classList.remove('aligning');document.body.classList.remove('aligning');$('photo').hidden=$('align').hidden=true;map.invalidateSize();map.setView([place.lat,place.lng],18,{animate:false});job=null}
+function endAlign(){if(pm){marks.forEach(m=>m.remove());marks=[];pm.remove();pm=null;if(job.blob)URL.revokeObjectURL(job.url)}$('stage').classList.remove('aligning');document.body.classList.remove('aligning');$('photo').hidden=$('align').hidden=true;map.invalidateSize();map.setView([place.lat,place.lng],18,{animate:false});job=null}
 $('aUndo').onclick=()=>{const l=job.pairs[job.pairs.length-1];if(l&&l.X!==undefined){delete l.X;delete l.Y}else job.pairs.pop();drawPairs()};
 $('aX').onclick=()=>{endAlign();show()};
-$('aOk').onclick=async()=>{const j=job,r={id:j.id,blob:j.blob,title:j.title,from:j.from,to:j.to,m:j.fit,w:j.bmp.width,h:j.bmp.height,pairs:j.pairs.filter(p=>p.X!==undefined),err:j.err};
+$('aOk').onclick=async()=>{const j=job,r={id:j.id,blob:j.blob,remote:j.remote,title:j.title,from:j.from,to:j.to,m:j.fit,w:j.bmp.width,h:j.bmp.height,pairs:j.pairs.filter(p=>p.X!==undefined),err:j.err};
   const p=frac(place.lat,place.lng,0),q=inv(r.m,p.x,p.y),inside=q.x>=0&&q.y>=0&&q.x<=r.w&&q.y<=r.h;
   bmps.set(r.id,j.bmp);mem=mem.filter(x=>x.id!==r.id).concat(r);endAlign();let kept=true;try{await db('readwrite',s=>s.put(r))}catch{kept=false}
   frames=frames.filter(f=>f.id!==r.id);if(inside){const f=photoFrame(r);add(f);add.touched=true;cur=f}else if(!frames.includes(cur))cur=frames[0]||null;
   strip();show();$('status').textContent=`${frames.length} images`;
   say((inside?'Photo placed.':'Photo saved, but it does not cover this site, so check the matching points.')+(kept?'':' This browser would not save it, so it will be gone when you close the page.'),7000)};
-$('fixP').onclick=()=>{const r=cur.rec;$('detail').close();job={id:r.id,blob:r.blob,bmp:cur.bmp,title:r.title,from:r.from,to:r.to,pairs:r.pairs.map(p=>({...p})),re:true};startAlign()};
+$('fixP').onclick=()=>{const r=cur.rec;$('detail').close();job={id:r.id,blob:r.blob,remote:r.remote,bmp:cur.bmp,title:r.title,from:r.from,to:r.to,pairs:r.pairs.map(p=>({...p})),re:true};startAlign()};
 $('delP').onclick=async()=>{const id=cur.id;$('detail').close();mem=mem.filter(x=>x.id!==id);try{await db('readwrite',s=>s.delete(id))}catch{}bmps.delete(id);frames=frames.filter(f=>f.id!==id);cur=frames[0]||null;strip();show();$('status').textContent=`${frames.length} images`;say('Photo removed.',3000)};
 
 /* ---------- dialogs ---------- */
 const settings=()=>{$('key').value=key;$('useEsri').checked=useEsri;$('useSat').checked=useSat;$('extra').value=extra;$('lds').value=lds;$('settings').showModal()};
 $('setBtn').onclick=$('wkey').onclick=settings;$('setX').onclick=()=>$('settings').close();
 $('setOk').onclick=()=>{const v=$('key').value.trim(),m=v.match(/[?&]api=([^&\s]+)/);key=(m?decodeURIComponent(m[1]):v).toLowerCase();useEsri=$('useEsri').checked;useSat=$('useSat').checked;lds=$('lds').value.trim();store.set('lds',lds);extra=$('extra').value.trim();store.set('extra',extra);if(!key)key=BUILT_IN_KEY.toLowerCase();store.set('key',key===BUILT_IN_KEY.toLowerCase()?'':key);store.set('esri',useEsri);store.set('sat',useSat);$('settings').close();if(place)open(place)};
-$('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'?'Retrolens, licensed by LINZ CC BY 3.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
+$('info').onclick=()=>{const f=cur;$('dT').textContent=label(f);const rows=[['Image',f.title],[f.undated?'Released':'Flown',(f.from===f.to?fmt(f.from):fmt(f.from)+' to '+fmt(f.to))+(f.undated?' (capture date unknown, earlier than this)':f.approx?' (approximate)':'')],['Detail',f.gsd?f.gsd+' m per pixel':'Not stated'],[f.src==='l'?'Licensor':'Source',f.by||'See LINZ attribution'],['Licence',f.src==='l'?'CC BY 4.0, via LINZ Basemaps':f.src==='p'?'Retrolens, licensed by LINZ CC BY 4.0':f.src==='g'?"See the council's terms for this layer. Position may be approximate":"Esri's terms apply"],...(f.src==='p'?[['Placement',`${f.rec.pairs.length} matched points`+(f.rec.err!=null?`, agreeing to about ${Math.max(1,Math.round(f.rec.err))} m`:', accuracy unchecked')+'. Hills and the photo edges can shift further.']]:[]),['Site',place.lat.toFixed(5)+', '+place.lng.toFixed(5)]];
   $('dL').replaceChildren(...rows.flatMap(([a,b])=>[el('dt',a),el('dd',b)]));$('fixP').hidden=$('delP').hidden=f.src!=='p';$('detail').showModal()};$('dX').onclick=()=>$('detail').close();
 document.addEventListener('keydown',e=>{if(e.target.closest('input,dialog')||!frames.length)return;if(e.key==='ArrowLeft'){e.preventDefault();stop();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();stop();step(1)}},true);
 const h=location.hash.match(/^#(-?[\d.]+),(-?[\d.]+)$/);if(h)open({lat:+h[1],lng:+h[2],name:h[1]+', '+h[2]});else if(key)$('eg').click();
