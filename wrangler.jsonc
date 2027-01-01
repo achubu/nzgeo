@@ -13,7 +13,7 @@
     "REPO": "achubu/nzgeo",
     "SITE_ORIGIN": "https://achubu.github.io",
     "SITE_URL": "https://achubu.github.io/nzgeo/",
-    "MAX_PHOTOS": "800",
+    "MAX_PHOTOS": "1300",
     "MAX_BYTES": "2250000",
     "DAILY_LIMIT": "20",
     "QUEUE_LIMIT": "4"

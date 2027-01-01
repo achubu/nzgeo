@@ -42,6 +42,8 @@ async function progress(env, run) {
 // Kept in Workers KV, which on the free plan needs no payment card: past 1 GB, or the daily limits, calls fail instead of
 // being billed. Every failure here falls back to sending the browser to Retrolens.
 // Only photos in the site's own list can be stored, so this cannot be used to copy anything else.
+const NAME = /^[A-Za-z]{2,8}_[0-9A-Za-z]{1,10}_[0-9A-Za-z-]{1,12}_[0-9A-Za-z-]{1,12}$/, LICENCE = 'CC BY 3.0, LINZ, via retrolens.nz';
+const sourceOf = stem => `https://files.interpret.co.nz/Retrolens/Imagery/SN${stem.split('_')[1]}/${stem}/Med.jpg`;
 let list = { at: 0, names: new Set() };
 async function listed(env, stem) {
   if (!list.names.has(stem) && Date.now() - list.at > 30000) {
@@ -51,18 +53,43 @@ async function listed(env, stem) {
   return list.names.has(stem);
 }
 
+// Smaller, pixel-identical versions come from this repository's own publish workflow. It proves who it is with a
+// short-lived token signed by GitHub, so there is no shared password to keep.
+let keys = { at: 0, list: [] };
+const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function fromOurWorkflow(req, env) {
+  try {
+    const [h, p, s] = (req.headers.get('authorization') || '').replace(/^Bearer /, '').split('.'), text = x => JSON.parse(new TextDecoder().decode(b64(x)));
+    const head = text(h), c = text(p), now = Date.now() / 1000;
+    if (head.alg !== 'RS256' || c.iss !== 'https://token.actions.githubusercontent.com' || c.aud !== 'nzgeo-photos' || !(c.exp > now) || !(c.nbf <= now + 60)) return false;
+    if (c.repository !== env.REPO || c.ref !== 'refs/heads/main' || c.workflow_ref !== `${env.REPO}/.github/workflows/pages.yml@refs/heads/main`) return false;
+    if (Date.now() - keys.at > 36e5 || !keys.list.some(k => k.kid === head.kid)) keys = { at: Date.now(), list: (await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json()).keys };
+    const jwk = keys.list.find(k => k.kid === head.kid); if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(s), new TextEncoder().encode(`${h}.${p}`));
+  } catch { return false; }
+}
+
+async function repack(req, env, stem) {
+  if (!env.PHOTOS || !await fromOurWorkflow(req, env)) return new Response('Not allowed', { status: 403 });
+  if (!NAME.test(stem) || !await listed(env, stem)) return new Response('Not found', { status: 404 });
+  const data = await req.arrayBuffer(), b = new Uint8Array(data), n = b.length;
+  if (n < 10000 || n > Number(env.MAX_BYTES) || b[0] !== 255 || b[1] !== 216 || b[n - 2] !== 255 || b[n - 1] !== 217) return new Response('Not a photo', { status: 400 });
+  await env.PHOTOS.put(`${stem}.jpg`, data, { metadata: { source: sourceOf(stem), licence: LICENCE, packed: 1 } });
+  return new Response('ok');
+}
+
 async function photo(req, env, ctx, stem) {
-  const parts = stem.match(/^[A-Za-z]{2,8}_([0-9A-Za-z]{1,10})_[0-9A-Za-z-]{1,12}_[0-9A-Za-z-]{1,12}$/);
-  if (!parts) return new Response('Not found', { status: 404 });
-  const source = `https://files.interpret.co.nz/Retrolens/Imagery/SN${parts[1]}/${stem}/Med.jpg`, key = `${stem}.jpg`;
+  if (!NAME.test(stem)) return new Response('Not found', { status: 404 });
+  const source = sourceOf(stem), key = `${stem}.jpg`;
   const headers = { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*',
     'x-credit': 'Sourced from retrolens.nz and licensed by LINZ CC BY 3.0' };
   const head = req.method === 'HEAD';
   if (env.PHOTOS) {
     try {
-      const { value } = await env.PHOTOS.getWithMetadata(key, 'stream');
+      const { value, metadata } = await env.PHOTOS.getWithMetadata(key, 'stream');
       if (value && head) await value.cancel();
-      if (value) return new Response(head ? null : value, { headers: { ...headers, 'x-copy': 'stored' } });
+      if (value) return new Response(head ? null : value, { headers: { ...headers, 'x-copy': metadata && metadata.packed ? 'packed' : 'stored' } });
     } catch (e) { console.log('read', String(e)); return Response.redirect(source, 302); }
   }
   if (!env.PHOTOS || !await listed(env, stem)) return Response.redirect(source, 302);
@@ -70,7 +97,7 @@ async function photo(req, env, ctx, stem) {
   if (!r.ok || !/^image\/jpe?g/.test(r.headers.get('content-type') || '')) return new Response('Not found', { status: 404 });
   const data = await r.arrayBuffer(); let copy = 'not kept';
   if (data.byteLength <= Number(env.MAX_BYTES) && list.names.size <= Number(env.MAX_PHOTOS)) {
-    const put = env.PHOTOS.put(key, data, { metadata: { source, licence: 'CC BY 3.0, LINZ, via retrolens.nz' } }).then(() => 'new', e => { console.log('write', String(e)); return 'not kept'; });
+    const put = env.PHOTOS.put(key, data, { metadata: { source, licence: LICENCE } }).then(() => 'new', e => { console.log('write', String(e)); return 'not kept'; });
     if (head) copy = await put; else { copy = 'new'; ctx.waitUntil(put); }
   }
   return new Response(head ? null : data, { headers: { ...headers, 'x-copy': copy } });
@@ -81,6 +108,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return json(env, {});
     if (url.pathname === '/') return json(env, { ok: true, token: !!env.GITHUB_TOKEN, storage: !!env.PHOTOS });
+    if (url.pathname.startsWith('/photo/') && req.method === 'PUT') return repack(req, env, url.pathname.slice(7));
     if (url.pathname.startsWith('/photo/') && ['GET', 'HEAD'].includes(req.method)) {
       try { return await photo(req, env, ctx, url.pathname.slice(7)); } catch (e) { console.log(String(e)); return new Response('Unavailable', { status: 502 }); }
     }

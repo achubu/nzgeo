@@ -48,7 +48,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{dis
 #ask{position:absolute;z-index:938;left:10px;right:64px;bottom:34px;max-width:560px;background:#fff;border-left:5px solid var(--red);border-radius:4px;box-shadow:0 2px 10px #0005;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}#ask span{flex:1 1 200px}#askBar{flex:1 1 100%;height:8px;border-radius:4px;background:var(--line);overflow:hidden}#askBar i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .6s}#askGo{min-height:44px}#ask a{font-weight:600;padding:10px 0}.aligning #ask{display:none}
 #load{position:absolute;z-index:1005;left:0;right:0;bottom:0;background:var(--paper);padding:7px 12px 9px;font-size:15px;pointer-events:none}#load div{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}#load i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .3s}
 #load.any i{width:35%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{from{margin-left:0}to{margin-left:65%}}@media(prefers-reduced-motion:reduce){#load i{transition:none}#load.any i{animation:none;width:100%;opacity:.6}}
-#film{position:absolute;inset:0;background:#111;z-index:880}#filmBar{position:absolute;z-index:900;bottom:14px;left:12px}#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
+#film{position:absolute;inset:0;background:#111;z-index:880}#filmBar{position:absolute;z-index:900;bottom:34px;left:10px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 70px)}#filmBar[hidden]{display:none}#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
 .aligning #photo{left:0;top:0;width:50%;bottom:64px}.aligning #map{left:50%;bottom:64px;inset-block-start:0;border-left:4px solid #fff}.aligning #tagA{left:calc(50% + 12px)}.aligning #bar>*:not(#prev):not(#next){display:none}.aligning header{pointer-events:none;opacity:.5}
 @media(max-width:640px){.aligning #photo{width:100%;height:calc(50% - 52px);bottom:auto}.aligning #map{left:0;top:calc(50% - 52px);bottom:104px;border-left:0;border-top:4px solid #fff}.aligning #tagA{left:10px;top:calc(50% - 42px);padding:3px 8px}.aligning #tagA small{display:none}}
 .num{width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;border:2px solid #fff;font:700 13px/20px sans-serif;text-align:center}
@@ -65,7 +65,7 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 <main id="stage"><div id="map"></div>
 <div id="tagA" class="tag" hidden></div><div id="tagB" class="tag" hidden></div>
 <div id="divider" role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
-<div id="film" hidden></div><div id="filmBar" hidden><button id="filmAl" class="go">Align to map</button></div><div id="photo" hidden></div><div id="align" hidden><span id="aMsg" role="status"></span><span class="ab"><button id="aUndo">Undo</button><button id="aX">Cancel</button><button id="aOk" class="go" disabled>Place photo</button></span></div>
+<div id="film" hidden></div><div id="filmBar" hidden><button id="filmAl" class="go">Align to map</button><button id="filmHi"></button></div><div id="photo" hidden></div><div id="align" hidden><span id="aMsg" role="status"></span><span class="ab"><button id="aUndo">Undo</button><button id="aX">Cancel</button><button id="aOk" class="go" disabled>Place photo</button></span></div>
 <div id="load" role="progressbar" aria-label="Finding images" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><i></i></div></div>
 <div id="ask" hidden><span role="status"></span><div id="askBar" hidden><i></i></div><a target="_blank" rel="noopener">Line them up</a><button id="askGo" class="go" hidden>Show them</button><button id="askX">Not now</button></div>
 <div id="msg" role="status" hidden></div>
@@ -125,7 +125,12 @@ const arc=(f,z,x,y)=>{const H=20037508.342789244,t=2*H/2**z,i=/ImageServer$/i.te
   return`${f.svc}/${i?'exportImage':'export'}?bbox=${[x*t-H,H-(y+1)*t,(x+1)*t-H,H-y*t].map(v=>v.toFixed(3))}&bboxSR=3857&imageSR=3857&size=256,256&format=${i?'jpgpng':'png32'}&transparent=true&f=image`};
 /* A placed photo carries m=[a,b,c,d,e,f]: image pixels to world position (0..1, web mercator) */
 const fwd=(m,x,y)=>({x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]}),inv=(m,X,Y)=>{const D=m[0]*m[3]-m[1]*m[2],u=X-m[4],v=Y-m[5];return{x:(m[3]*u-m[2]*v)/D,y:(m[0]*v-m[1]*u)/D}};
-function paint(g,f,z,x,y,S,ox=0,oy=0){const s=S*2**z,m=f.m;g.save();g.setTransform(m[0]*s,m[1]*s,m[2]*s,m[3]*s,m[4]*s-x*S+ox,m[5]*s-y*S+oy);g.imageSmoothingQuality='high';g.drawImage(f.bmp,0,0);g.restore()}
+function paint(g,f,z,x,y,S,ox=0,oy=0){const s=S*2**z,m=f.m;g.save();g.setTransform(m[0]*s,m[1]*s,m[2]*s,m[3]*s,m[4]*s-x*S+ox,m[5]*s-y*S+oy);g.imageSmoothingQuality='high';
+  if(!f.hi){g.drawImage(f.bmp,0,0);g.restore();return}
+  // the large scan covers the same picture as the medium one: draw just the part under this tile
+  const W=f.bmp.naturalWidth||f.bmp.width,H=f.bmp.naturalHeight||f.bmp.height,w=f.hi.naturalWidth,h=f.hi.naturalHeight,c=g.canvas,q=[[0,0],[c.width,0],[c.width,c.height],[0,c.height]].map(([a,b])=>inv(m,(a-ox+x*S)/s,(b-oy+y*S)/s)),X=q.map(p=>p.x),Y=q.map(p=>p.y),
+    x0=Math.max(0,Math.min(...X)-1),y0=Math.max(0,Math.min(...Y)-1),x1=Math.min(W,Math.max(...X)+1),y1=Math.min(H,Math.max(...Y)+1);
+  if(x1>x0&&y1>y0)g.drawImage(f.hi,x0*w/W,y0*h/H,(x1-x0)*w/W,(y1-y0)*h/H,x0,y0,x1-x0,y1-y0);g.restore()}
 const PhotoLayer=L.GridLayer.extend({createTile(c){const t=document.createElement('canvas');t.width=t.height=256;paint(t.getContext('2d'),this.options.f,c.z,c.x,c.y,256);return t}});
 const url=(f,z,x,y)=>f.src==='g'?arc(f,z,x,y):f.src==='l'?`${LINZ}${f.id}/WebMercatorQuad/${z}/${x}/${y}.webp?api=${encodeURIComponent(key)}`:f.tpl.replace('{level}',z).replace('{row}',y).replace('{col}',x);
 const grab=(u,ms=20000)=>fetch(u,{signal:AbortSignal.timeout(ms)});
@@ -138,9 +143,10 @@ function bar(){
   const b=$('load'),all=Object.keys(part),t=all.reduce((a,k)=>a+PARTS[k][1],0),p=t?Math.round(all.reduce((a,k)=>a+PARTS[k][1]*Math.min(1,part[k]),0)/t*100):100,on=all.some(k=>part[k]<1);
   b.hidden=!on&&!scans;b.classList.toggle('any',!on);if(b.hidden)return;
   if(on){const k=all.find(k=>part[k]<1);b.querySelector('span').textContent=`Finding images: ${p}%, ${frames.length} found so far`;b.querySelector('i').style.width=p+'%';b.setAttribute('aria-valuenow',p)}
-  else{b.querySelector('span').textContent='Loading the photo from Retrolens';b.querySelector('i').style.width='';b.removeAttribute('aria-valuenow')}
+  else{b.querySelector('span').textContent=scanText;b.querySelector('i').style.width='';b.removeAttribute('aria-valuenow')}
 }
-async function busy(job){scans++;bar();try{return await job}finally{scans--;bar()}}
+let scanText='';
+async function busy(job,text='Loading the photo from Retrolens'){scans++;scanText=text;bar();try{return await job}finally{scans--;bar()}}
 /* ---------- finding images ---------- */
 // A survey's box can include gaps, so read the actual pixel at the site.
 async function covers(f){
@@ -237,7 +243,7 @@ function clip(){const b=layers.B;$('divider').hidden=!(comparing&&b);if(!compari
 map.on('move zoomend resize viewreset',clip);
 function tag(e,f){e.hidden=!f;if(f)e.replaceChildren(label(f),el('small',f.src==='e'?(f.undated?'Esri, release date only':'Esri satellite archive'):f.src==='u'?`${f.title}. Not aligned, so north may not be up. ${f.near?`The site is about ${Math.max(10,Math.round(f.near/10)*10)} m outside this photo.`:`The site is about ${Math.max(10,Math.round(f.off/10)*10)} m from its centre.`}`:f.auto?`${f.title}. Lined up automatically${f.near?`, but it stops about ${Math.max(10,Math.round(f.near/10)*10)} m short of the site`:''}`:f.title))}
 function show(){
-  const raw=cur&&cur.src==='u';if(raw)comparing=false;$('cmp').setAttribute('aria-pressed',comparing);film(raw?cur:null);
+  const raw=cur&&cur.src==='u';if(raw)comparing=false;$('cmp').setAttribute('aria-pressed',comparing);film(raw?cur:null);filmTools();
   put('A',raw?null:cur);put('B',comparing?other:null);if(!comparing)map.getPane('b').style.clip='';
   tag($('tagA'),cur);tag($('tagB'),comparing?other:null);clip();
   for(const b of $('strip').querySelectorAll('button')){const on=b.f===cur;b.classList.toggle('on',on);b.classList.toggle('b',comparing&&b.f===other);b.setAttribute('aria-pressed',on);
@@ -318,7 +324,7 @@ const bmps=new Map();
 const KNOWN=[[-41.15839,174.81938,{SN1407:['3292',33,'1966-11-01'],SN3185:['4227',6,'1969-09-28'],SN3672:['4734',22,'1974-01-21'],SN8370:['D',4,'1984-04-23'],SN9422:['V',3,'1995-04-03']}]];
 const refOf=t=>{const m=t.match(/SN\s*([0-9]+[a-z]*)\W+run\s*([\w-]+)\W+photo\s*([\w-]+)/i);return m&&{sn:m[1],run:m[2],photo:m[3]}};
 // Plain image loads, so this works whether or not the server allows cross-site reads
-const picture=u=>new Promise((ok,no)=>{const i=new Image(),t=setTimeout(()=>{i.src='';no(new Error('slow'))},90000);i.referrerPolicy='no-referrer-when-downgrade';i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);no(new Error('missing'))};i.src=u});
+const picture=(u,ms=90000)=>new Promise((ok,no)=>{const i=new Image(),t=setTimeout(()=>{i.src='';no(new Error('slow'))},ms);i.referrerPolicy='no-referrer-when-downgrade';i.onload=()=>{clearTimeout(t);ok(i)};i.onerror=()=>{clearTimeout(t);no(new Error('missing'))};i.src=u});
 const scan=(stem,size)=>`https://files.interpret.co.nz/Retrolens/Imagery/SN${encodeURIComponent(stem.split('_')[1])}/${encodeURIComponent(stem)}/${size}.jpg`;
 async function fromRetrolens(r){
   const small=Math.min(screen.width,screen.height)<700;
@@ -439,15 +445,29 @@ async function autoAlign(id){
     try{r=await ask(r.state==='busy'?'POST':'')}catch{r={state:'error'}}
   }
 }
-let fm=null,filmOf=null;
+let fm=null,filmOf=null,filmPic=null;
 async function film(f){ // an unaligned scan, shown on its own over the map
-  const on=!!f&&!pm;$('film').hidden=$('filmBar').hidden=!on;if(!on){filmOf=null;return}
+  const on=!!f&&!pm;$('film').hidden=!on;if(!on){filmOf=null;return}
   if(filmOf===f)return;filmOf=f;if(fm){fm.remove();fm=null}
   const im=await busy(scanOf(f));if(filmOf!==f||!im)return;const u=im.src;
   say('');const B=[[-im.naturalHeight,0],[0,im.naturalWidth]];fm=L.map('film',{crs:L.CRS.Simple,minZoom:-7,maxZoom:3,zoomSnap:.25,attributionControl:false,zoomControl:false});
-  L.control.zoom({position:'bottomright'}).addTo(fm);L.imageOverlay(u,B).addTo(fm);fm.fitBounds(B);
+  L.control.zoom({position:'bottomright'}).addTo(fm);filmPic=L.imageOverlay(f.hi?f.hi.src:u,B).addTo(fm);fm.fitBounds(B);
 }
 function filmThumb(f,c){const i=f.im,k=Math.max(c.width/i.naturalWidth,c.height/i.naturalHeight),w=i.naturalWidth*k,h=i.naturalHeight*k;c.getContext('2d').drawImage(i,(c.width-w)/2,(c.height-h)/2,w,h)}
+/* Retrolens also keeps a much larger scan. It is fetched only on request, and only one is held at a time. */
+let bigOne=null;
+function filmTools(){const f=cur,raw=!!f&&f.src==='u',own=!!f&&(raw||f.auto)&&!pm;$('filmBar').hidden=!own;if(!own)return;$('filmAl').hidden=!raw;
+  const b=$('filmHi');b.disabled=!!f.hiWait;b.hidden=!!f.noHi;b.textContent=f.hi?'Full detail is on':f.hiWait?'Loading full detail':'Full detail (6\u201318 MB)';b.setAttribute('aria-pressed',!!f.hi)}
+function redraw(f){for(const k of['A','B'])if(layers[k]&&layers[k].f===f)layers[k].redraw();if(filmOf===f&&filmPic)filmPic.setUrl((f.hi||f.im).src)}
+$('filmHi').onclick=async()=>{const f=cur;if(!f||f.hiWait)return;stop();
+  if(f.hi){f.hi=null;bigOne=null;redraw(f);return filmTools()}
+  f.hiWait=true;filmTools();let im=null;
+  try{im=await busy((async()=>{await scanOf(f);return picture(scan(f.stem,'High'),240000)})(),'Loading the large scan. This can take a minute or two.')}catch{}
+  f.hiWait=false;
+  const w=f.im&&f.im.naturalWidth,h=f.im&&f.im.naturalHeight;
+  if(!im||!w||im.naturalWidth<=w*1.1||Math.abs(im.naturalWidth/im.naturalHeight/(w/h)-1)>.01){f.noHi=true;say('A larger scan of this photo is not available.',4000)}
+  else if(frames.includes(f)){if(bigOne&&bigOne!==f){bigOne.hi=null;redraw(bigOne)}f.hi=im;bigOne=f;redraw(f);}
+  filmTools()};
 $('filmAl').onclick=()=>{const f=cur;stop();load({title:f.title.replace('Retrolens ',''),date:f.from,stem:f.stem})};
 let want=null,job=null;
 async function openRetro(){

@@ -40,6 +40,14 @@ with sync_playwright() as p:
         print('ask:', pg.inner_text('#ask').replace('\n', ' ') if pg.is_visible('#ask') else 'none')
         auto = pg.locator('#strip button', has_text='Retrolens')
         print('film aligned:', auto.count())
+        if name == 'Porirua' and auto.count() > 2:
+            auto.nth(2).click(); pg.wait_for_timeout(9000); pg.click('#map .leaflet-control-zoom-in'); pg.wait_for_timeout(4000)
+            print('SHOT medium', base64.b64encode(pg.screenshot(type='jpeg', quality=55)).decode())
+            pg.click('#filmHi')
+            try: pg.wait_for_function("/is on/.test(document.querySelector('#filmHi').textContent)", timeout=200000)
+            except Exception: pass
+            pg.wait_for_timeout(5000); print('film full detail:', pg.inner_text('#filmHi'), '|', pg.inner_text('#msg') if pg.is_visible('#msg') else '')
+            print('SHOT high', base64.b64encode(pg.screenshot(type='jpeg', quality=55)).decode())
         for k in range(min(auto.count(), 3)):
             auto.nth(k).click(); pg.wait_for_timeout(9000); print('film auto view:', pg.inner_text('#tagA').replace('\n', ' '))
             print(f'SHOT auto{name}{k}', base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
