@@ -3,6 +3,7 @@
   "name": "nzgeo",
   "main": "worker/src/index.js",
   "workers_dev": true,
+  "keep_vars": true,
   "preview_urls": false,
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
