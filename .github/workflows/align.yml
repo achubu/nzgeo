@@ -16,12 +16,20 @@ permissions:
   contents: write
   issues: write
 concurrency:
-  group: align
+  group: align-v2
+env:
+  PLACE: ${{ inputs.place }}
+  TITLE: ${{ github.event.issue.title }}
+  PYTHONWARNINGS: ignore
 jobs:
-  align:
+  match:
     if: github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Align:'))
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,15 +41,53 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/torch
-          key: matchers-v1
-      - name: Align
+          key: matchers-v2
+      - name: Match a share of the photos
+        timeout-minutes: 25
+        continue-on-error: true
         env:
           LINZ_BASEMAPS_KEY: ${{ secrets.LINZ_KEY }}
-          PLACE: ${{ inputs.place }}
-          TITLE: ${{ github.event.issue.title }}
-          PYTHONWARNINGS: ignore
+        run: |
+          touch /tmp/start
+          if [ -n "$PLACE" ]; then printf '%s\n' "$PLACE" > /tmp/places
+          elif [ -n "$TITLE" ]; then printf '%s\n' "${TITLE#Align:}" > /tmp/places
+          else grep -v '^#' data/sites.txt > /tmp/places; fi
+          mapfile -t P < <(sed 's/^ *//;s/ *$//;/^$/d' /tmp/places)
+          python3 tools/align.py --shard=${{ matrix.shard }}/8 "${P[@]}"
+      - run: mkdir -p out && find data/aligned -name '*.json' ! -name index.json -newer /tmp/start -exec cp {} out/ \; && touch out/.keep
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.shard }}
+          path: out
+          include-hidden-files: true
+          retention-days: 1
+  finish:
+    needs: match
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q kornia==0.7.4 opencv-python-headless==4.10.0.84 'numpy<2.3'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/torch
+          key: matchers-v2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - name: Combine and try the leftovers
+        env:
+          LINZ_BASEMAPS_KEY: ${{ secrets.LINZ_KEY }}
         run: |
           set -o pipefail
+          find parts -name '*.json' -exec cp {} data/aligned/ \;
           if [ -n "$PLACE" ]; then printf '%s\n' "$PLACE" > /tmp/places
           elif [ -n "$TITLE" ]; then printf '%s\n' "${TITLE#Align:}" > /tmp/places
           else grep -v '^#' data/sites.txt > /tmp/places; fi

@@ -155,24 +155,31 @@ class Matchers:
         return P[at(am, P[:, :2]) & at(bm, P[:, 2:])]
 
 
-def coarse(mt, f, ref, log):
+def ground(f):
+    """Window, zoom and the eight turned copies of a photo. Worked out once, then reused for every reference."""
+    if not hasattr(f, 'turned'):
+        mlat = math.cos(math.radians(f.lat)); span = f.span * 1.3; z = int(np.clip(math.floor(math.log2(EARTH * mlat / 256 / (span / 900))), 11, 17))
+        S = 256 * 2 ** z; mpp = EARTH * mlat / S; n = int(span / mpp); x0, y0 = (f.centre * S - n / 2).astype(int); k = f.span / min(f.w, f.h) / mpp
+        f.win, f.turned = (x0, y0, n, z, S, mpp), []
+        for deg in range(0, 360, 45):
+            a = math.radians(deg); s = int(math.hypot(f.w, f.h) * k) + 2; A = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]) * k
+            A = np.c_[A, s / 2 - A @ [f.w / 2, f.h / 2]]; f.turned.append([A, cv2.warpAffine(f.img, A, (s, s), flags=cv2.INTER_AREA), cv2.warpAffine(f.mask, A, (s, s), flags=cv2.INTER_NEAREST), None])
+    return f.win
+
+
+def coarse(mt, f, ref, log, dense=False):
     """Rough placement: try eight turns of the photo against the reference around its expected ground."""
-    mlat = math.cos(math.radians(f.lat)); span = f.span * 1.35; z = int(np.clip(math.floor(math.log2(EARTH * mlat / 256 / (span / 1000))), 11, 17))
-    S = 256 * 2 ** z; mpp = EARTH * mlat / S; n = int(span / mpp); c = f.centre * S; x0, y0 = (c - n / 2).astype(int)
-    R, rm = ref.render(x0, y0, n, n, z)
-    if (rm > 0).mean() < .35: return 0, None
-    g0 = f.span / min(f.w, f.h); k = g0 / mpp; rf = mt.feats(R, rm); best = (0, None); turned = []
-    for deg in range(0, 360, 45):
-        a = math.radians(deg); s = int(math.hypot(f.w, f.h) * k) + 2; A = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]) * k
-        A = np.c_[A, s / 2 - A @ [f.w / 2, f.h / 2]]
-        I, m = cv2.warpAffine(f.img, A, (s, s), flags=cv2.INTER_AREA), cv2.warpAffine(f.mask, A, (s, s), flags=cv2.INTER_NEAREST); turned.append((A, I, m))
-        best = max(best, rough(mt.glue(mt.feats(I, m), rf), A, mpp, x0, y0, S), key=lambda r: r[0])
-    how = 'LightGlue'
-    if best[0] < 18:
-        for A, I, m in turned:
-            r = rough(mt.dense(I, m, R, rm), A, mpp, x0, y0, S)
-            if r[0] > best[0] * 1.5: best, how = r, 'LoFTR'
-    log.append(f'{ref.name[:38]}: {best[0]} ({how})')
+    x0, y0, n, z, S, mpp = ground(f); R, rm = ref.render(x0, y0, n, n, z); best = (0, None)
+    if (rm > 0).mean() < .35: return best
+    rf = None if dense else mt.feats(R, rm)
+    for t in f.turned:
+        if dense: P = mt.dense(t[1], t[2], R, rm)
+        else:
+            if t[3] is None: t[3] = mt.feats(t[1], t[2])
+            P = mt.glue(t[3], rf)
+        best = max(best, rough(P, t[0], mpp, x0, y0, S), key=lambda r: r[0])
+        if best[0] >= 120: break
+    log.append(f"{ref.name[:34]}: {best[0]}{' LoFTR' if dense else ''}")
     return best
 
 
@@ -193,7 +200,7 @@ def fine(mt, f, ref, M, site):
     mlat = math.cos(math.radians(f.lat)); g = math.hypot(M[0, 0], M[1, 0]) * EARTH * mlat
     z = int(np.clip(round(math.log2(EARTH * mlat / 256 / g)), 12, 18)); S = 256 * 2 ** z; mpp = EARTH * mlat / S; T = 768
     box = apply(M, np.array([[0, 0], [f.w, 0], [f.w, f.h], [0, f.h]], float)) * S; lo, hi = box.min(0), box.max(0)
-    nx, ny = (max(1, min(3, math.ceil(v / T))) for v in hi - lo); mids = [lo + (hi - lo) * [(i + .5) / nx, (j + .5) / ny] for i in range(nx) for j in range(ny)]
+    nx, ny = (max(1, min(2, math.ceil(v / T))) for v in hi - lo); mids = [lo + (hi - lo) * [(i + .5) / nx, (j + .5) / ny] for i in range(nx) for j in range(ny)]
     mids.insert(0, np.clip(site * S, lo + T / 3, hi - T / 3)); out = []
     for c in mids:
         x0, y0 = (c - T / 2).astype(int); R, rm = ref.render(x0, y0, T, T, z); I, m = warp(f, M, x0, y0, T, T, z)
@@ -275,7 +282,37 @@ def load(stem):
     p = DB / f'{stem}.json'; return json.loads(p.read_text()) if p.exists() else None
 
 
-def run(place, mt):
+def attempt(mt, f, refs, near, site, lat):
+    """Place one photo against the best of `refs`. Returns True if it worked, and prints why if not."""
+    log, tries, why, t = [], [], 'no image agrees', time.time()
+    for r in refs:
+        n, M = coarse(mt, f, r, log)
+        if n >= 14: tries.append((n, M, r))
+        if n >= 50: break
+    if not tries and refs:
+        n, M = coarse(mt, f, refs[0], log, dense=True)
+        if n >= 25: tries.append((n, M, refs[0]))
+    for n, M, r in sorted(tries, key=lambda q: -q[0])[:2]:
+        # detail from a true aligned survey is better than from another aligned photo
+        for ref in ([] if isinstance(r, Ortho) else near[:1]) + [r]:
+            tie, why = fine(mt, f, ref, M, site)
+            if tie is None: continue
+            miss, reach = check(tie, site, lat)
+            if miss > 12 or reach > 1500: why = f'not steady near the site ({miss:.0f} m)'; continue
+            f.tie = tie; save(f, ref)
+            print(f'{f.date} {f.stem}: ALIGNED, {len(tie)} points, about {miss:.1f} m, to {ref.name[:40]} [{"; ".join(log)}] {time.time() - t:.0f}s', flush=True)
+            return True
+    print(f'{f.date} {f.stem}: not aligned, {why} [{"; ".join(log)}] {time.time() - t:.0f}s', flush=True)
+    return False
+
+
+def save(f, ref):
+    DB.mkdir(parents=True, exist_ok=True)
+    (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, ref=ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
+
+
+def run(place, mt, shard, shards):
+    """With shards, match a share of the photos to LINZ surveys. Without, try the leftovers against the photos already done."""
     at = geocode(place)
     if not at: return print(f'Could not find {place}')
     lat, lng = at; site = world(lat, lng); print(f'== {place} at {lat:.5f},{lng:.5f}', flush=True)
@@ -284,47 +321,34 @@ def run(place, mt):
     for r in rows:
         o = Ortho(r); S = 256 * 2 ** 16; x, y = (site * S).astype(int)
         if (o.render(x - 256, y - 256, 512, 512, 16)[1] > 0).mean() > .5: refs.append(o)
-    print('aligned images to match against:', ', '.join(f'{o.start[:4]}' for o in refs), flush=True)
-    todo, done = [], []
-    skip = {re.search(r'SNC?\s?(\d+)', o.name, re.I)[1] for o in refs if re.search(r'SNC?\s?(\d+)', o.name, re.I)}
-    for v in photos_near(lat, lng):
-        if re.match(r'SN(\d+)', v['sn']) and re.match(r'SN(\d+)', v['sn'])[1] in skip: continue
+    print('aligned images to match against:', ', '.join(o.start[:4] for o in refs), flush=True)
+    num = lambda t: (re.search(r'SNC?\s?(\d+)', t, re.I) or [0, t])[1]; skip = {num(o.name) for o in refs}
+    near = lambda f, pool: sorted(pool, key=lambda r: days(f.date, r.start))
+    todo, done = [], []; mine = sorted((v for v in photos_near(lat, lng) if num(v['sn']) not in skip), key=lambda v: v['date'])
+    for k, v in enumerate(mine):
+        old = load(v['stem'])
+        if shards and (k % shards != shard or old): continue
         im = scan(v['stem'])
         if im is None: continue
-        f = Film(v, im); old = load(v['stem'])
-        if old and [old['w'], old['h']] == [f.w, f.h]: f.tie = np.array([[a, b, X / 1e9, Y / 1e9] for a, b, X, Y in old['tie']]); done.append(f); print(f"{v['date']} {v['stem']}: already done")
+        f = Film(v, im)
+        if old and [old['w'], old['h']] == [f.w, f.h]: f.tie = np.array([[a, b, X / 1e9, Y / 1e9] for a, b, X, Y in old['tie']]); done.append(f)
         else: todo.append(f)
-    if todo: reading_allowed(todo[0].stem)
-    for attempt in (1, 2): # second pass can use photos aligned in the first
-        again = []
-        while todo:
-            pool = refs + done; todo.sort(key=lambda f: min((days(f.date, r.start) for r in pool), default=0)); f = todo.pop(0); log = []; t = time.time(); won = None
-            near = sorted(refs, key=lambda r: days(f.date, r.start))[:3]; chain = sorted(done, key=lambda r: days(f.date, r.start))[:2 if attempt == 1 else 4]
-            order = sorted(near + chain, key=lambda r: days(f.date, r.start) + (0 if isinstance(r, Ortho) else 700))
-            why = 'no image agrees'; tries = [] 
-            for r in order:
-                n, M = coarse(mt, f, r, log)
-                if n >= 14: tries.append((n, M, r))
-                if n >= 60: break
-            for n, M, r in sorted(tries, key=lambda q: -q[0])[:2]:
-                # prefer detail from a true aligned survey over another aligned photo
-                for ref in ([] if isinstance(r, Ortho) else near[:1]) + [r]:
-                    tie, why = fine(mt, f, ref, M, site)
-                    if tie is not None:
-                        miss, reach = check(tie, site, lat)
-                        if miss > 12 or reach > 1500: why = f'not steady near the site ({miss:.0f} m)'; continue
-                        won = tie, miss, ref; break
-                if won: break
-            if won:
-                f.tie, f.miss, f.ref = won; done.append(f); f.new = True
-                DB.mkdir(parents=True, exist_ok=True)
-                (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, ref=f.ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
-                print(f'{f.date} {f.stem}: ALIGNED, {len(f.tie)} points, about {f.miss:.1f} m, to {f.ref.name[:40]} [{"; ".join(log)}] {time.time() - t:.0f}s', flush=True)
-            else:
-                again.append(f); print(f'{f.date} {f.stem}: not aligned, {why} [{"; ".join(log)}] {time.time() - t:.0f}s', flush=True)
-        todo = again
-    print(f'RESULT {place}: {len(done)} aligned, {len(todo)} left')
+    if shards:
+        if todo and shard == 0: reading_allowed(todo[0].stem)
+        for f in todo: attempt(mt, f, near(f, refs)[:3], [], site, lat)
+        return
+    stop = time.time() + 900; moved = True
+    while moved and todo and done: # each success can help its neighbours in time
+        moved = False
+        for f in near_first(todo, done):
+            if time.time() > stop: break
+            new = [r for r in near(f, done)[:3] if r.stem not in f.__dict__.setdefault('tried', set())]; f.tried |= {r.stem for r in new}
+            if new and attempt(mt, f, new, near(f, refs), site, lat): todo.remove(f); done.append(f); moved = True
+    print(f'RESULT {place}: {len(done)} old photos lined up, {len(todo)} could not be matched')
     sheet(done, refs, site, lat)
+
+
+def near_first(todo, done): return sorted(todo, key=lambda f: min(days(f.date, d.start) for d in done))
 
 
 def sheet(done, refs, site, lat):
@@ -341,6 +365,7 @@ def sheet(done, refs, site, lat):
 
 if __name__ == '__main__':
     if not KEY: sys.exit('No LINZ Basemaps key')
+    a = sys.argv[1:]; shard, shards = (int(v) for v in a.pop(0)[8:].split('/')) if a and a[0].startswith('--shard=') else (0, 0)
     m = Matchers()
-    for p in sys.argv[1:]: run(p, m)
-    (DB / 'index.json').write_text(json.dumps(sorted(p.stem for p in DB.glob('*.json') if p.name != 'index.json'), separators=(',', ':')))
+    for p in a: run(p, m, shard, shards)
+    if not shards: (DB / 'index.json').write_text(json.dumps(sorted(p.stem for p in DB.glob('*.json') if p.name != 'index.json'), separators=(',', ':')))

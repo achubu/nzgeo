@@ -1,2 +1,3 @@
 # One place per line: latitude,longitude or an address. Photos already aligned are skipped.
 -41.15839,174.81938
+# Broken Hill Road sample site, above
