@@ -32,6 +32,12 @@ with sync_playwright() as p:
         for k, v in sorted(seen.items(), key=str): print('  ', *k, 'x', v)
         for n in notes[:12]: print('   -', n)
         print('SHOT', name, base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
+        print('ask:', pg.inner_text('#ask').replace('\n', ' ') if pg.is_visible('#ask') else 'none')
+        auto = pg.locator('#strip button', has_text='Retrolens')
+        print('film aligned:', auto.count())
+        for k in range(min(auto.count(), 3)):
+            auto.nth(k).click(); pg.wait_for_timeout(9000); print('film auto view:', pg.inner_text('#tagA').replace('\n', ' '))
+            print(f'SHOT auto{name}{k}', base64.b64encode(pg.screenshot(type='jpeg', quality=35)).decode())
         film = pg.locator('#strip button', has_text='Film')
         print('film photos:', film.count(), '| scans that loaded:', sorted({u.split('/Imagery/')[1] for u in ok})[:45])
         print('missing:', sorted({u.split('/Imagery/')[1] for u in bad})[:60])

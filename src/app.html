@@ -45,6 +45,7 @@ dialog{border:0;border-radius:10px;max-width:560px;width:calc(100% - 24px);paddi
 dialog h2{margin:0 0 8px;font-size:24px}dialog label{display:block;font-weight:600;margin:14px 0 4px}dialog input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:16px;background:#fff}
 dialog textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:inherit}dialog .check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:4px 0}.check input{width:22px;height:22px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
+#ask{position:absolute;z-index:938;left:10px;right:64px;bottom:34px;max-width:560px;background:#fff;border-left:5px solid var(--red);border-radius:4px;box-shadow:0 2px 10px #0005;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}#ask span{flex:1 1 200px}#ask a{font-weight:600;padding:10px 0}.aligning #ask{display:none}
 #load{position:absolute;z-index:1005;left:0;right:0;bottom:0;background:var(--paper);padding:7px 12px 9px;font-size:15px;pointer-events:none}#load div{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}#load i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .3s}
 #load.any i{width:35%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{from{margin-left:0}to{margin-left:65%}}@media(prefers-reduced-motion:reduce){#load i{transition:none}#load.any i{animation:none;width:100%;opacity:.6}}
 #film{position:absolute;inset:0;background:#111;z-index:880}#filmBar{position:absolute;z-index:900;bottom:14px;left:12px}#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
@@ -66,6 +67,7 @@ a{color:#1b5f9e}[hidden]{display:none!important}
 <div id="divider" role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden></div>
 <div id="film" hidden></div><div id="filmBar" hidden><button id="filmAl" class="go">Align to map</button></div><div id="photo" hidden></div><div id="align" hidden><span id="aMsg" role="status"></span><span class="ab"><button id="aUndo">Undo</button><button id="aX">Cancel</button><button id="aOk" class="go" disabled>Place photo</button></span></div>
 <div id="load" role="progressbar" aria-label="Finding images" aria-valuemin="0" aria-valuemax="100" hidden><span></span><div><i></i></div></div>
+<div id="ask" hidden><span></span><a target="_blank" rel="noopener">Line them up</a><button id="askX" aria-label="Dismiss">Not now</button></div>
 <div id="msg" role="status" hidden></div>
 <div id="welcome"><div><h2>See a place change over the decades</h2><p>Enter a New Zealand address to line up every survey photo and satellite image that covers it, oldest to newest.</p><button id="eg">Try 20 Broken Hill Road, Porirua</button><button id="wkey">Add LINZ key</button></div></div>
 </main>
@@ -202,13 +204,14 @@ async function open(p){
   pin.on('dragend',()=>{const q=pin.getLatLng();open({lat:q.lat,lng:q.lng,name:q.lat.toFixed(5)+', '+q.lng.toFixed(5)})});
   map.invalidateSize();map.setView([p.lat,p.lng],18,{animate:false});
   try{history.replaceState(null,'','#'+p.lat.toFixed(6)+','+p.lng.toFixed(6))}catch{}
-  say('');drawShape();strip();show();$('status').textContent='Searching';
+  say('');$('ask').hidden=true;drawShape();strip();show();$('status').textContent='Searching';
   part={l:0,e:0,g:0,r:0};bar();const step1=(k,j)=>j.finally(()=>{if(id===run)work(k,1,1)});
   await Promise.all([step1('l',findLinz(id)),step1('e',findEsri(id)),step1('g',findCouncil(id)),findPhotos(id)]);if(id!==run)return;
   work('r',.3,1);await step1('r',findFilm(id));if(id!==run)return;
   $('status').textContent=`${frames.length} image${frames.length===1?'':'s'}`;
   if(!key)problems.unshift('Add a free LINZ key in Settings to see the aerial surveys');
   if(!frames.length){strip('No images found at this point.')}
+  const go=matchLink(),n=frames.filter(f=>f.src==='u'&&!triedFilm.has(f.stem)).length;if(go){$('ask').hidden=false;$('ask').querySelector('span').textContent=`${n} old photo${n>1?'s':''} here ${n>1?'are':'is'} not lined up yet.`;$('ask').querySelector('a').href=go}
   if(problems.length)say(problems.join('. ')+'.');
 }
 function add(f){frames.push(f);frames.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);if(!add.touched||!cur)cur=frames[frames.length-1];
@@ -230,7 +233,7 @@ function clip(){const b=layers.B;$('divider').hidden=!(comparing&&b);if(!compari
   const s=map.getSize(),x=s.x*split,p=map.containerPointToLayerPoint([x,0]),q=map.containerPointToLayerPoint(s);
   map.getPane('b').style.clip=`rect(${p.y}px,${q.x}px,${q.y}px,${p.x}px)`;$('divider').style.left=x+'px';$('divider').setAttribute('aria-valuenow',Math.round(split*100))}
 map.on('move zoomend resize viewreset',clip);
-function tag(e,f){e.hidden=!f;if(f)e.replaceChildren(label(f),el('small',f.src==='e'?(f.undated?'Esri, release date only':'Esri satellite archive'):f.src==='u'?`${f.title}. Not aligned, so north may not be up. ${f.near?`The site is about ${Math.max(10,Math.round(f.near/10)*10)} m outside this photo.`:`The site is about ${Math.max(10,Math.round(f.off/10)*10)} m from its centre.`}`:f.auto?`${f.title}. Lined up automatically`:f.title))}
+function tag(e,f){e.hidden=!f;if(f)e.replaceChildren(label(f),el('small',f.src==='e'?(f.undated?'Esri, release date only':'Esri satellite archive'):f.src==='u'?`${f.title}. Not aligned, so north may not be up. ${f.near?`The site is about ${Math.max(10,Math.round(f.near/10)*10)} m outside this photo.`:`The site is about ${Math.max(10,Math.round(f.off/10)*10)} m from its centre.`}`:f.auto?`${f.title}. Lined up automatically${f.near?`, but it stops about ${Math.max(10,Math.round(f.near/10)*10)} m short of the site`:''}`:f.title))}
 function show(){
   const raw=cur&&cur.src==='u';if(raw)comparing=false;$('cmp').setAttribute('aria-pressed',comparing);film(raw?cur:null);
   put('A',raw?null:cur);put('B',comparing?other:null);if(!comparing)map.getPane('b').style.clip='';
@@ -251,7 +254,7 @@ function strip(text){
   const s=$('strip');
   if(!frames.length){s.replaceChildren(el('p',text||'Looking for images of this place'));$('axis').replaceChildren();return}
   const had=new Map([...s.querySelectorAll('button')].map(b=>[b.f,b]));
-  s.replaceChildren(...frames.map(f=>{let b=had.get(f);if(!b){b=el('button');b.f=f;const c=document.createElement('canvas');c.width=208;c.height=124;b.append(c,el('b',years(f)),el('small',f.src==='e'?'Esri':f.src==='g'?(f.svc.startsWith(AC)?'GeoMaps':'Council'):f.src==='p'?'Retrolens':f.src==='u'?(f.near?'Film, nearby':'Film'):f.gsd+' m'));b.title=f.title;b.onclick=()=>{stop();pick(f)};thumb(f,c)}return b}));
+  s.replaceChildren(...frames.map(f=>{let b=had.get(f);if(!b){b=el('button');b.f=f;const c=document.createElement('canvas');c.width=208;c.height=124;b.append(c,el('b',years(f)),el('small',f.src==='e'?'Esri':f.src==='g'?(f.svc.startsWith(AC)?'GeoMaps':'Council'):f.src==='p'?(f.near?'Beside site':'Retrolens'):f.src==='u'?(f.near?'Film, nearby':'Film'):f.gsd+' m'));b.title=f.title;b.onclick=()=>{stop();pick(f)};thumb(f,c)}return b}));
   const lo=new Date(mid(frames[0])).getFullYear(),hi=new Date(mid(frames[frames.length-1])).getFullYear()+1;span=[+new Date(lo,0),+new Date(hi,0)];
   const pc=t=>(t-span[0])/(span[1]-span[0])*100+'%',a=$('axis'),n=hi-lo,every=n>30?10:n>12?5:n>5?2:1;a.replaceChildren();
   for(let y=Math.ceil(lo/every)*every;y<=hi;y+=every){const e=el('span',y);e.style.left=pc(+new Date(y,0));a.append(e)}
@@ -269,7 +272,7 @@ function ring(g,c){g.strokeStyle='#d3222a';g.lineWidth=4;g.beginPath();g.arc(c.w
 const scrub=e=>{const r=$('axis').getBoundingClientRect(),t=span[0]+(e.clientX-r.left)/r.width*(span[1]-span[0]);if(frames.length){const f=frames.reduce((a,b)=>Math.abs(mid(b)-t)<Math.abs(mid(a)-t)?b:a);if(f!==cur)pick(f)}};
 $('axis').onpointerdown=e=>{stop();$('axis').setPointerCapture(e.pointerId);scrub(e)};$('axis').onpointermove=e=>{if(e.buttons)scrub(e)};
 function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
-$('play').onclick=()=>{if(timer)return stop();const l=aligned();if(!l.includes(cur)||cur===l[l.length-1])pick(l[0]);$('play').textContent='Pause';timer=setInterval(()=>{const l=aligned(),n=l[l.indexOf(cur)+1];if(!n)return stop();if(n.auto&&!n.bmp)return void scanOf(n);pick(n);const q=l[l.indexOf(n)+1];if(q&&q.auto)scanOf(q)},1800)};
+$('play').onclick=()=>{if(timer)return stop();const shown=()=>aligned().filter(f=>!f.near),l=shown();if(!l.includes(cur)||cur===l[l.length-1])pick(l[0]);$('play').textContent='Pause';timer=setInterval(()=>{const l=shown(),n=l[l.indexOf(cur)+1];if(!n)return stop();if(n.auto&&!n.bmp)return void scanOf(n);pick(n);const q=l[l.indexOf(n)+1];if(q&&q.auto)scanOf(q)},1800)};
 $('prev').onclick=()=>{stop();step(-1)};$('next').onclick=()=>{stop();step(1)};
 $('home').onclick=()=>{if(cur&&cur.src==='u'){filmOf=null;show()}else map.setView([place.lat,place.lng],18)};
 
@@ -341,8 +344,13 @@ async function surveysHere(){
   let k=(cy%32)*32+cx%32,v=0;for(let i=0;i<b[1].length;i+=2){if(k<b[1][i+1]){v=b[1][i];break}k-=b[1][i+1]}
   if(!v)return[];let s=0;return b[0][v-1].map(d=>{s+=d;const[n,y,c]=foot.s[s];return{sn:n,year:y,scale:c}});
 }
-let tied=null;
-async function alignedList(){if(!tied){tied=new Set();if(/^https?:/.test(location.protocol))try{const r=await grab('aligned/index.json');if(r.ok)tied=new Set(await r.json())}catch{tied=null;return new Set()}}return tied}
+let tied=null,triedFilm=new Set();
+async function alignedList(){ // photo name: its true ground corners, as web mercator 0..1
+  if(!tied){if(!/^https?:/.test(location.protocol))return new Map();
+    try{const r=await grab('aligned/index.json');if(!r.ok)return new Map();const j=await r.json();tied=new Map(Object.entries(j.photos||{}));triedFilm=new Set(j.failed||[])}catch{return new Map()}}
+  return tied}
+function within(P,x,y){let on=false,edge=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,e]=P[j];if(b>y!==e>y&&x<(c-a)*(y-b)/(e-b)+a)on=!on;
+  const u=c-a,v=e-b,t=Math.max(0,Math.min(1,((x-a)*u+(y-b)*v)/(u*u+v*v||1)));edge=Math.min(edge,Math.hypot(a+t*u-x,b+t*v-y))}return{on,edge}}
 /* Fit an automatically matched photo around this address, weighted to the nearest points, so hills matter less */
 function fitHere(a){
   const g=40075016*Math.cos(place.lat*Math.PI/180),c=frac(place.lat,place.lng,0),P=a.tie.map(([x,y,X,Y])=>({x,y,X:X/1e9,Y:Y/1e9})).map(p=>({...p,d:Math.hypot(p.X-c.x,p.Y-c.y)*g})).sort((p,q)=>p.d-q.d).slice(0,40);
@@ -358,10 +366,11 @@ async function indexedHere(){ // photo numbers from the files beside the page; n
   if(r.status===404)return by;if(!r.ok)throw new Error(r.status);const ready=await alignedList();
   for(const[sn,scale,date,l]of await r.json())for(const[run,photo,link,x0,y0,...d]of l){
     const P=[[x0,y0]];for(let i=0;i<d.length;i+=2)P.push([x0+d[i],y0+d[i+1]]);
-    let inside=false,edge=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,e]=P[j];if(b>q.n!==e>q.n&&q.e<(c-a)*(q.n-b)/(e-b)+a)inside=!inside;
-      const u=c-a,v=e-b,t=Math.max(0,Math.min(1,((q.e-a)*u+(q.n-b)*v)/(u*u+v*v||1)));edge=Math.min(edge,Math.hypot(a+t*u-q.e,b+t*v-q.n))}
+    const stem=link===1?`Crown_${sn.slice(2)}_${run}_${photo}`:link?link.replace(/^CROWN_/,'Crown_'):null,T=stem&&ready.get(stem);
+    let{on:inside,edge}=within(P,q.e,q.n);
+    if(T){const g=40075016*Math.cos(place.lat*Math.PI/180),c=frac(place.lat,place.lng,0),t=within([0,2,4,6].map(i=>[(T[i]/1e8-c.x)*g,(T[i+1]/1e8-c.y)*g]),0,0);inside=t.on;edge=t.edge}
     if(!inside&&edge>1000)continue; // photos that just miss the site are still useful context
-    const c=P.reduce((a,v)=>[a[0]+v[0]/P.length,a[1]+v[1]/P.length],[0,0]),stem=link===1?`Crown_${sn.slice(2)}_${run}_${photo}`:link?link.replace(/^CROWN_/,'Crown_'):null,rank=(link?0:2)+(inside?ready.has(stem)?-1:0:1),
+    const c=P.reduce((a,v)=>[a[0]+v[0]/P.length,a[1]+v[1]/P.length],[0,0]),rank=(link?0:2)+(inside?T?-1:0:1),
       o={sn,run,photo,scale,date,rank,near:inside?0:Math.round(edge),stem,d:Math.hypot(c[0]-q.e,c[1]-q.n)},w=by.get(sn),n=(w?w.n:0)+(inside?1:0);
     if(!w||rank<w.rank||rank===w.rank&&o.d<w.d)by.set(sn,{...o,n});else w.n=n}
   return by}
@@ -392,6 +401,11 @@ async function findFilm(id){
 function scanOf(f){return f.wait||(f.wait=(async()=>{for(const v of new Set([f.stem.replace(/^CROWN_/,'Crown_'),f.stem]))try{f.im=await picture(scan(v,'Med'));f.stem=v;if(f.auto)f.bmp=f.im;return f.im}catch{}
   frames=frames.filter(x=>x!==f);if(cur===f){cur=frames[0]||null;say('Retrolens does not have that photo online, so it was removed.',4000)}strip();show();$('status').textContent=`${frames.length} images`;return null})())}
 const lazy=new IntersectionObserver(l=>{for(const e of l)if(e.isIntersecting){const c=e.target,f=c.f;lazy.unobserve(c);scanOf(f).then(i=>i&&(f.auto?thumb(f,c):filmThumb(f,c)))}},{rootMargin:'0px 150px'});
+// Matching needs more computing than a web page can do with these photos, so it is requested through GitHub
+function matchLink(){
+  const gh=location.hostname.match(/^([\w-]+)\.github\.io$/);if(!gh||!frames.some(f=>f.src==='u'&&!triedFilm.has(f.stem)))return'';
+  return`https://github.com/${gh[1]}/${location.pathname.split('/')[1]}/issues/new?title=${encodeURIComponent(`Align: ${place.lat.toFixed(5)},${place.lng.toFixed(5)}`)}&body=${encodeURIComponent('Press the green button to line up the old photos around this address. Only the site owner can start this. It usually takes 10 to 20 minutes, and this page will say when it is done.')}`}
+$('askX').onclick=()=>$('ask').hidden=true;
 let fm=null,filmOf=null;
 async function film(f){ // an unaligned scan, shown on its own over the map
   const on=!!f&&!pm;$('film').hidden=$('filmBar').hidden=!on;if(!on){filmOf=null;return}
@@ -413,8 +427,7 @@ async function openRetro(){
   for(const[a,o,k]of KNOWN)if(Math.hypot(a-at.lat,(o-at.lng)*.75)<.002)for(const e of list)if(k[e.sn]&&e.run==null)[e.run,e.photo,e.date]=k[e.sn];
   if(at!==place)return;list.sort((a,b)=>(a.date||a.year+'')<(b.date||b.year+'')?-1:1);
   $('rMsg').textContent=note+(exact&&list.length?`${list.length} film surveys have photos covering this site or within 1 km. The best photo from each is listed.`:list.length?`${list.length} film surveys photographed this 1 km square.`+(lds?'':' Years are the first year of each survey. Some may just miss the site, and not all may be on Retrolens.'):'No film surveys are recorded for this spot.');
-  const left=frames.filter(f=>f.src==='u').length,gh=location.hostname.match(/^([\w-]+)\.github\.io$/);$('rAuto').hidden=!left||!gh;
-  if(gh)$('rAuto').href=`https://github.com/${gh[1]}/${location.pathname.split('/')[1]}/issues/new?title=${encodeURIComponent(`Align: ${place.lat.toFixed(5)},${place.lng.toFixed(5)}`)}&body=${encodeURIComponent('Press the green button to line up the old photos around this address. Only the site owner can start this. It usually takes 10 to 20 minutes, and this page will say when it is done.')}`;
+  const go=matchLink();$('rAuto').hidden=!go;if(go)$('rAuto').href=go;
   $('rList').replaceChildren(...list.map(s=>{const d=el('div'),have=frames.find(f=>(f.src==='u'||f.auto)&&f.sn===s.sn)||frames.find(f=>f.src!=='e'&&f.src!=='u'&&num(f.title)===num(s.sn));
     const ref=s.sn+(s.run!=null?`, run ${s.run}`:'')+(s.photo!=null?`, photo ${s.photo}`:'');
     d.append(el('b',(s.date?s.date.slice(0,4):s.year)||'?'),el('span',`${ref}${s.scale?`, 1:${(+s.scale).toLocaleString('en-NZ')}`:''}${s.date?', '+fmt(s.date):''}${s.near?', just misses the site':s.n>1?` (best of ${s.n})`:''}`));

@@ -246,7 +246,7 @@ def check(tie, site, lat):
 # ---------- which photos ----------
 def photos_near(lat, lng):
     e, n = nztm(lat, lng); b = get(f'{SITE}photos/{int((e - 1e6) // 16000)}_{int((6.25e6 - n) // 16000)}.json')
-    best = {}
+    best = collections.defaultdict(list)
     for sn, scale, date, rows in json.loads(b) if b else []:
         for run, no, link, x, y, *d in rows:
             if not link or not date: continue
@@ -254,20 +254,24 @@ def photos_near(lat, lng):
             edge = cv2.pointPolygonTest(P.reshape(-1, 1, 2), (float(e), float(n)), True)
             if edge < -1000: continue
             c = P.mean(0); key = (edge < 0, math.hypot(c[0] - e, c[1] - n)); stem = f'Crown_{sn[2:]}_{run}_{no}' if link == 1 else re.sub('^CROWN_', 'Crown_', link)
-            if sn not in best or key < best[sn][0]:
-                size = cv2.minAreaRect(P)[1]; best[sn] = key, dict(stem=stem, sn=sn, date=date, scale=scale, span=float(min(size)), lat=lat, off=(float(c[0] - e), float(c[1] - n)))
+            size = cv2.minAreaRect(P)[1]; best[sn].append((key, stem, dict(stem=stem, sn=sn, date=date, scale=scale, span=float(min(size)), lat=lat, off=(float(c[0] - e), float(c[1] - n)))))
     out = []
-    for _, v in best.values():
-        k = EARTH * math.cos(math.radians(lat)); v['centre'] = world(lat, lng) + np.array([v['off'][0], -v['off'][1]]) / k; out.append(v)
+    k = EARTH * math.cos(math.radians(lat))
+    for l in best.values():
+        l = [v for _, _, v in sorted(l, key=lambda q: q[:2])[:4 if not min(l, key=lambda q: q[:2])[0][0] else 1]]
+        for v in l: v['centre'] = world(lat, lng) + np.array([v['off'][0], -v['off'][1]]) / k
+        out.append(l)
     return out
 
 
-def reading_allowed(stem):
-    """Does Retrolens let a web page read its pixels? If so, matching could also run in the browser."""
-    try:
-        q = urllib.request.Request(f"https://files.interpret.co.nz/Retrolens/Imagery/SN{stem.split('_')[1]}/{stem}/Med.jpg", headers={**UA, 'Origin': SITE.rstrip('/').rsplit('/', 1)[0]})
-        with urllib.request.urlopen(q, timeout=60) as r: print('browser reading header:', r.headers.get('Access-Control-Allow-Origin'), '| size', r.headers.get('Content-Length'))
-    except Exception as e: print('browser reading header: unknown', type(e).__name__)
+def corners(d):
+    """True ground corners of an aligned photo, inside its border and data strip."""
+    T = np.array(d['tie'], float); w, h = d['w'], d['h']; b = min(w, h) * .09
+    return apply(affine(T[:, :2], T[:, 2:] / 1e9), np.array([[b, b], [w - b, b], [w - b, h - b], [b, h - b]]))
+
+
+def holds(d, site):
+    return cv2.pointPolygonTest(((corners(d) - site) * 1e6).astype(np.float32).reshape(-1, 1, 2), (0., 0.), False) >= 0
 
 
 def scan(stem):
@@ -311,6 +315,10 @@ def save(f, ref):
     (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, ref=ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
 
 
+def fail(f):
+    DB.mkdir(parents=True, exist_ok=True); (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, failed=1)))
+
+
 def run(place, mt, shard, shards):
     """With shards, match a share of the photos to LINZ surveys. Without, try the leftovers against the photos already done."""
     at = geocode(place)
@@ -324,19 +332,34 @@ def run(place, mt, shard, shards):
     print('aligned images to match against:', ', '.join(o.start[:4] for o in refs), flush=True)
     num = lambda t: (re.search(r'SNC?\s?(\d+)', t, re.I) or [0, t])[1]; skip = {num(o.name) for o in refs}
     near = lambda f, pool: sorted(pool, key=lambda r: days(f.date, r.start))
-    todo, done = [], []; mine = sorted((v for v in photos_near(lat, lng) if num(v['sn']) not in skip), key=lambda v: v['date'])
-    for k, v in enumerate(mine):
-        old = load(v['stem'])
-        if shards and (k % shards != shard or old): continue
+    todo, done = [], []; mine = sorted((l for l in photos_near(lat, lng) if num(l[0]['sn']) not in skip), key=lambda l: l[0]['date'])
+
+    def film(v, old=None):
         im = scan(v['stem'])
-        if im is None: continue
+        if im is None: return None
         f = Film(v, im)
-        if old and [old['w'], old['h']] == [f.w, f.h]: f.tie = np.array([[a, b, X / 1e9, Y / 1e9] for a, b, X, Y in old['tie']]); done.append(f)
-        else: todo.append(f)
-    if shards:
-        if todo and shard == 0: reading_allowed(todo[0].stem)
-        for f in todo: attempt(mt, f, near(f, refs)[:3], [], site, lat)
-        return
+        if old: f.tie = np.array([[a, b, X / 1e9, Y / 1e9] for a, b, X, Y in old['tie']])
+        return f
+
+    for k, l in enumerate(mine):
+        if shards and k % shards != shard: continue
+        first = None
+        for v in l: # LINZ outlines are approximate, so keep going until a photo really holds the site
+            old = load(v['stem'])
+            if old and old.get('failed') and not (not shards and (ROOT / f"parts/{v['stem']}.json").exists()): continue
+            if old and not old.get('failed'):
+                if not shards: done.append(film(v, old))
+                if holds(old, site): first = None; break
+                continue
+            f = film(v)
+            if f is None: continue
+            if not shards: first = first or f; continue
+            if not attempt(mt, f, near(f, refs)[:3], [], site, lat): fail(f)
+            elif holds(load(f.stem), site): break
+            else: print(f'{f.date} {f.stem}: true position misses the site', flush=True)
+        if first is not None: todo.append(first)
+    if shards: return
+    done = [f for f in done if f]
     stop = time.time() + 900; moved = True
     while moved and todo and done: # each success can help its neighbours in time
         moved = False
@@ -344,8 +367,9 @@ def run(place, mt, shard, shards):
             if time.time() > stop: break
             new = [r for r in near(f, done)[:3] if r.stem not in f.__dict__.setdefault('tried', set())]; f.tried |= {r.stem for r in new}
             if new and attempt(mt, f, new, near(f, refs), site, lat): todo.remove(f); done.append(f); moved = True
-    print(f'RESULT {place}: {len(done)} old photos lined up, {len(todo)} could not be matched')
-    sheet(done, refs, site, lat)
+    on = [f for f in done if holds(load(f.stem), site)]
+    print(f'RESULT {place}: {len(on)} old photos of the site lined up, plus {len(done) - len(on)} of the ground beside it. {len(todo)} could not be matched')
+    sheet(on, refs, site, lat)
 
 
 def near_first(todo, done): return sorted(todo, key=lambda f: min(days(f.date, d.start) for d in done))
@@ -368,4 +392,11 @@ if __name__ == '__main__':
     a = sys.argv[1:]; shard, shards = (int(v) for v in a.pop(0)[8:].split('/')) if a and a[0].startswith('--shard=') else (0, 0)
     m = Matchers()
     for p in a: run(p, m, shard, shards)
-    if not shards: (DB / 'index.json').write_text(json.dumps(sorted(p.stem for p in DB.glob('*.json') if p.name != 'index.json'), separators=(',', ':')))
+    if not shards:
+        ok, bad = {}, []
+        for q in sorted(DB.glob('*.json')):
+            if q.name == 'index.json': continue
+            d = json.loads(q.read_text())
+            if d.get('failed'): bad.append(q.stem)
+            else: ok[q.stem] = [round(v * 1e8) for v in corners(d).ravel()]
+        (DB / 'index.json').write_text(json.dumps(dict(photos=ok, failed=bad), separators=(',', ':')))
