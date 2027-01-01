@@ -45,7 +45,7 @@ dialog{border:0;border-radius:10px;max-width:560px;width:calc(100% - 24px);paddi
 dialog h2{margin:0 0 8px;font-size:24px}dialog label{display:block;font-weight:600;margin:14px 0 4px}dialog input[type=text]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:16px;background:#fff}
 dialog textarea{width:100%;font:14px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;background:#fff;color:inherit}dialog .check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:4px 0}.check input{width:22px;height:22px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}dt{color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
-#load{position:absolute;z-index:935;left:0;right:0;bottom:0;background:var(--paper);padding:7px 12px 9px;font-size:15px;pointer-events:none}#load div{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}#load i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .3s}
+#load{position:absolute;z-index:1005;left:0;right:0;bottom:0;background:var(--paper);padding:7px 12px 9px;font-size:15px;pointer-events:none}#load div{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}#load i{display:block;height:100%;width:0;background:var(--red);border-radius:4px;transition:width .3s}
 #load.any i{width:35%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{from{margin-left:0}to{margin-left:65%}}@media(prefers-reduced-motion:reduce){#load i{transition:none}#load.any i{animation:none;width:100%;opacity:.6}}
 #film{position:absolute;inset:0;background:#111;z-index:880}#filmBar{position:absolute;z-index:900;bottom:14px;left:12px}#photo{position:absolute;background:#111;z-index:960}#align{position:absolute;z-index:970;left:0;right:0;bottom:0;background:var(--paper);padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:3px solid var(--red)}#aMsg{flex:1 1 240px;font-size:15px}.ab{display:flex;gap:6px}
 .aligning #photo{left:0;top:0;width:50%;bottom:64px}.aligning #map{left:50%;bottom:64px;inset-block-start:0;border-left:4px solid #fff}.aligning #tagA{left:calc(50% + 12px)}.aligning #bar>*:not(#prev):not(#next){display:none}.aligning header{pointer-events:none;opacity:.5}
@@ -133,7 +133,7 @@ function work(k,n,of){part[k]=of?n/of:1;bar()}
 function bar(){
   const b=$('load'),all=Object.keys(part),t=all.reduce((a,k)=>a+PARTS[k][1],0),p=t?Math.round(all.reduce((a,k)=>a+PARTS[k][1]*Math.min(1,part[k]),0)/t*100):100,on=all.some(k=>part[k]<1);
   b.hidden=!on&&!scans;b.classList.toggle('any',!on);if(b.hidden)return;
-  if(on){const k=all.find(k=>part[k]<1);b.querySelector('span').textContent=`Finding images: ${p}%. Checking ${PARTS[k][0]}, ${frames.length} found so far`;b.querySelector('i').style.width=p+'%';b.setAttribute('aria-valuenow',p)}
+  if(on){const k=all.find(k=>part[k]<1);b.querySelector('span').textContent=`Finding images: ${p}%, ${frames.length} found so far`;b.querySelector('i').style.width=p+'%';b.setAttribute('aria-valuenow',p)}
   else{b.querySelector('span').textContent='Loading the photo from Retrolens';b.querySelector('i').style.width='';b.removeAttribute('aria-valuenow')}
 }
 async function busy(job){scans++;bar();try{return await job}finally{scans--;bar()}}
