@@ -1,6 +1,9 @@
 """Keep our own copies of lined-up photos, repacked smaller without changing the picture.
 
-Usage: python3 tools/store_photos.py [NAME ...]   (default: every lined-up photo)
+Usage: python3 tools/store_photos.py [NAME ...]
+
+Copies the named photos, then asks the service to clear out old copies and repacks any that visitors caused to be
+copied since last time. It never brings back copies that have expired.
 Repacking needs jpegtran and Pillow, and only works inside this repository's publish workflow.
 """
 import collections, io, json, os, pathlib, shutil, subprocess, sys, time, urllib.request
@@ -13,7 +16,7 @@ saved = [0, 0]; token = [0, '']
 
 
 def call(method, name='', data=None, headers={}):
-    return urllib.request.urlopen(urllib.request.Request(f'{SERVICE}/photo/{name}' if name else SERVICE + '/', data=data, headers={**UA, **headers}, method=method), timeout=90)
+    return urllib.request.urlopen(urllib.request.Request(SERVICE + (name if name.startswith('/') else f'/photo/{name}'), data=data, headers={**UA, **headers}, method=method), timeout=90)
 
 
 def proof():
@@ -40,9 +43,9 @@ def keep(name):
     why = ''
     for k in range(3):
         try:
-            with call('HEAD', name) as r: state = r.headers.get('x-copy') or 'not kept'
-            if state not in ('stored', 'new') or not can: return state
-            with call('GET', name) as r: b = r.read()
+            with call('GET', name) as r: b, state = r.read(), r.headers.get('x-copy')
+            if state not in ('stored', 'new', 'packed'): return state or 'not kept'
+            if state == 'new': time.sleep(3)
             out = squeeze(b); call('PUT', name, out, proof()).close(); saved[0] += len(b); saved[1] += len(out)
             return 'repacked'
         except ValueError as e: return str(e)
@@ -51,14 +54,21 @@ def keep(name):
     return why
 
 
-if __name__ == '__main__':
-    with call('GET') as r: state = json.load(r)
-    if not state.get('storage'): sys.exit(print('Storage is not switched on, so nothing was copied'))
-    can = bool(shutil.which('jpegtran') and os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'))
-    known = json.loads((ROOT / 'data/aligned/index.json').read_text())['photos']
-    names = [n for n in (sys.argv[1:] or known) if n in known]
-    if can: proof()
+def run(names, what):
+    saved[:] = [0, 0]
     with ThreadPoolExecutor(3) as ex: got = list(ex.map(keep, names))
-    print('copies:', dict(collections.Counter(got)), f'| {saved[0] / 1e6:.1f} MB -> {saved[1] / 1e6:.1f} MB' if saved[0] else '')
+    print(f'{what}:', dict(collections.Counter(got)), f'| {saved[0] / 1e6:.1f} MB -> {saved[1] / 1e6:.1f} MB' if saved[0] else '')
     for n, g in zip(names, got):
-        if g not in ('stored', 'new', 'packed', 'repacked'): print('  ', n, g)
+        if g != 'repacked': print('  ', n, g)
+
+
+if __name__ == '__main__':
+    with call('GET', '/') as r: state = json.load(r)
+    if not state.get('storage'): sys.exit(print('Storage is not switched on, so nothing was copied'))
+    if not shutil.which('jpegtran') or not os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'): sys.exit('This only works inside the publish workflow')
+    known = json.loads((ROOT / 'data/aligned/index.json').read_text())['photos']; names = [n for n in sys.argv[1:] if n in known]; proof()
+    if names: run(names, 'new copies')
+    with call('POST', '/tidy', b'', proof()) as r: t = json.load(r)
+    print(f"storage: {t['photos']} photos, {t['bytes'] / 1e6:.0f} MB, {t['removed']} old ones removed to make room")
+    todo = [n for n in t['todo'] if n in known and n not in names][:400]
+    if todo: run(todo, 'updated copies')

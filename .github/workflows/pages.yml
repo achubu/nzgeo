@@ -65,9 +65,8 @@ jobs:
         run: |
           sudo apt-get install -qq -y libjpeg-turbo-progs > /dev/null && pip install -q pillow
           sleep 45
+          N=()
           if [ "$WHY" = workflow_run ]; then
             mapfile -t N < <(git log --since='3 hours ago' --name-only --format= -- data/aligned | sed -n 's#^data/aligned/\(.*\)\.json$#\1#p' | grep -v '^index$' | sort -u)
-            [ ${#N[@]} -eq 0 ] || python3 tools/store_photos.py "${N[@]}"
-          else
-            python3 tools/store_photos.py
           fi
+          python3 tools/store_photos.py "${N[@]}"
