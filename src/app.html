@@ -406,7 +406,7 @@ async function findFilm(id){
     add(f)});
 }
 // Load a scan once, when it is first needed. LINZ writes CROWN_, Retrolens uses Crown_.
-function scanOf(f){return f.wait||(f.wait=(async()=>{const own=f.auto&&ALIGN_SERVICE?[[`${ALIGN_SERVICE}/photo/${encodeURIComponent(f.stem)}`,f.stem]]:[]; // our copy first, then Retrolens
+function scanOf(f){return f.wait||(f.wait=(async()=>{const own=f.auto&&ALIGN_SERVICE?[[`${ALIGN_SERVICE}/photo/${encodeURIComponent(f.stem)}?at=${place.lat.toFixed(3)},${place.lng.toFixed(3)}`,f.stem]]:[]; // our copy first, then Retrolens
   for(const[u,v]of[...own,...[...new Set([f.stem.replace(/^CROWN_/,'Crown_'),f.stem])].map(v=>[scan(v,'Med'),v])])try{f.im=await picture(u);f.stem=v;if(f.auto)f.bmp=f.im;return f.im}catch{}
   frames=frames.filter(x=>x!==f);if(cur===f){cur=frames[0]||null;say('Retrolens does not have that photo online, so it was removed.',4000)}strip();show();$('status').textContent=`${frames.length} images`;return null})())}
 const lazy=new IntersectionObserver(l=>{for(const e of l)if(e.isIntersecting){const c=e.target,f=c.f;lazy.unobserve(c);scanOf(f).then(i=>i&&(f.auto?thumb(f,c):filmThumb(f,c)))}},{rootMargin:'0px 150px'});

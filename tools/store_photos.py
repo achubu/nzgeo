@@ -40,13 +40,13 @@ def squeeze(b):
 
 
 def keep(name):
-    why = ''
+    at = '?at=' + (json.loads((ROOT / f'data/aligned/{name}.json').read_text()).get('site') or ''); why = ''
     for k in range(3):
         try:
-            with call('GET', name) as r: b, state = r.read(), r.headers.get('x-copy')
+            with call('GET', name + at) as r: b, state = r.read(), r.headers.get('x-copy')
             if state not in ('stored', 'new', 'packed'): return state or 'not kept'
             if state == 'new': time.sleep(3)
-            out = squeeze(b); call('PUT', name, out, proof()).close(); saved[0] += len(b); saved[1] += len(out)
+            out = squeeze(b); call('PUT', name + at, out, proof()).close(); saved[0] += len(b); saved[1] += len(out)
             return 'repacked'
         except ValueError as e: return str(e)
         except Exception as e: why = f'failed {getattr(e, "code", type(e).__name__)}'
@@ -69,6 +69,6 @@ if __name__ == '__main__':
     known = json.loads((ROOT / 'data/aligned/index.json').read_text())['photos']; names = [n for n in sys.argv[1:] if n in known]; proof()
     if names: run(names, 'new copies')
     with call('POST', '/tidy', b'', proof()) as r: t = json.load(r)
-    print(f"storage: {t['photos']} photos, {t['bytes'] / 1e6:.0f} MB, {t['removed']} old ones removed to make room")
+    print(f"storage: {t['photos']} photos, {t['bytes'] / 1e6:.0f} MB, {t['removed']} removed from {t['cleared']} older addresses to make room")
     todo = [n for n in t['todo'] if n in known and n not in names][:400]
     if todo: run(todo, 'updated copies')

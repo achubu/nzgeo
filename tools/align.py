@@ -254,7 +254,7 @@ def photos_near(lat, lng):
             edge = cv2.pointPolygonTest(P.reshape(-1, 1, 2), (float(e), float(n)), True)
             if edge < -1000: continue
             c = P.mean(0); key = (edge < 0, math.hypot(c[0] - e, c[1] - n)); stem = f'Crown_{sn[2:]}_{run}_{no}' if link == 1 else re.sub('^CROWN_', 'Crown_', link)
-            size = cv2.minAreaRect(P)[1]; best[sn].append((key, stem, dict(stem=stem, sn=sn, date=date, scale=scale, span=float(min(size)), lat=lat, off=(float(c[0] - e), float(c[1] - n)))))
+            size = cv2.minAreaRect(P)[1]; best[sn].append((key, stem, dict(site=f'{lat:.3f},{lng:.3f}', stem=stem, sn=sn, date=date, scale=scale, span=float(min(size)), lat=lat, off=(float(c[0] - e), float(c[1] - n)))))
     out = []
     k = EARTH * math.cos(math.radians(lat))
     for l in best.values():
@@ -313,7 +313,7 @@ def attempt(mt, f, refs, near, site, lat):
 
 def save(f, ref):
     DB.mkdir(parents=True, exist_ok=True)
-    (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, ref=ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
+    (DB / f'{f.stem}.json').write_text(json.dumps(dict(w=f.w, h=f.h, date=f.date, site=f.site, ref=ref.name, tie=[[round(a, 1), round(b, 1), round(X * 1e9), round(Y * 1e9)] for a, b, X, Y in f.tie.tolist()]), separators=(',', ':')))
 
 
 def fail(stem, w=0, h=0):
